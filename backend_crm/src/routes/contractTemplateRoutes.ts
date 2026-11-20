@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/express";
+import { Prisma } from "@prisma/client";
 import loginRequired from "../middlewares/loginRequired";
 
 import {
@@ -30,6 +31,20 @@ function isValidContent(value: unknown): boolean {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function isValidPageMargins(value: unknown): value is Prisma.InputJsonValue {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const margins = value as Record<string, unknown>;
+
+  return ["top", "bottom", "left", "right"].every((key) => {
+    const margin = margins[key];
+
+    return typeof margin === "number" && Number.isFinite(margin) && margin >= 0;
+  });
+}
+
 // =====================================================
 // CREATE
 // =====================================================
@@ -47,7 +62,7 @@ router.post(
       });
     }
 
-    const { name, content } = req.body ?? {};
+    const { name, content, pageMargins } = req.body ?? {};
 
     if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
@@ -61,11 +76,18 @@ router.post(
       });
     }
 
+    if (pageMargins !== undefined && !isValidPageMargins(pageMargins)) {
+      return res.status(400).json({
+        error: "As margens do contrato são inválidas.",
+      });
+    }
+
     try {
       const newContract = await addContractTemplate(
         {
           name: name.trim(),
           content,
+          ...(pageMargins !== undefined ? { pageMargins } : {}),
         },
         userId,
       );
@@ -129,7 +151,7 @@ router.put(
       });
     }
 
-    const { name, content } = req.body ?? {};
+    const { name, content, pageMargins } = req.body ?? {};
 
     if (name === undefined && content === undefined) {
       return res.status(400).json({
@@ -149,12 +171,23 @@ router.put(
       });
     }
 
+    if (
+      name === undefined &&
+      content === undefined &&
+      pageMargins === undefined
+    ) {
+      return res.status(400).json({
+        error: "Nenhum campo foi informado.",
+      });
+    }
+
     try {
       const updatedContract = await updateContractTemplate(
         id,
         {
           ...(name !== undefined ? { name: name.trim() } : {}),
           ...(content !== undefined ? { content } : {}),
+          ...(pageMargins !== undefined ? { pageMargins } : {}),
         },
         userId,
       );

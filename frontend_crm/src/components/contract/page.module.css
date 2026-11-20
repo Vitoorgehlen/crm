@@ -13,11 +13,27 @@
   flex-direction: column;
 }
 
-.contractInfos {
+.contractInfo {
   width: 100%;
+  max-width: 1000px;
+  min-width: 0;
+  box-sizing: border-box;
+
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
+
+  padding: 15px;
   margin: 15px 0;
+
+  color: var(--textBase);
+}
+
+.contractInfo p {
+  width: 100%;
+  text-align: center;
+  padding-bottom: 15px;
 }
 
 .contractHeader {
@@ -32,13 +48,13 @@
   gap: 10px;
 }
 
-.back {
+.contractHeader button {
   border: none;
   cursor: pointer;
   color: var(--textBase);
 }
 
-.back:hover {
+.contractHeader button:hover {
   color: var(--errorColor);
 }
 
@@ -47,31 +63,7 @@
   text-align: center;
   max-width: 100%;
   font-size: 20px;
-  margin-top: 5px;
-}
-
-.contractInfo {
-  width: 100%;
-  max-width: 1000px;
-  min-width: 0;
-  box-sizing: border-box;
-
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-
-  padding: 15px;
-  gap: 5px;
-
-  background-color: var(--secondaryBg);
-  color: var(--textBase);
-}
-
-.contractInfo p {
-  width: 100%;
-  text-align: center;
-  padding-bottom: 15px;
+  margin: 15px 0 5px 0;
 }
 
 .personsInfos {
@@ -94,6 +86,7 @@
   align-items: center;
   gap: 5px;
   color: var(--primaryText);
+  padding-bottom: 5px;
 }
 
 .footer {
@@ -112,63 +105,17 @@
   color: var(--primaryColor);
 }
 
-.conditionalVariable {
-  display: flex;
-  align-items: center;
-  padding: 0 20px;
-  justify-content: space-between;
+.conditionalSection {
   width: 100%;
-}
-
-.inputConditional {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-width: 100px;
-  max-width: 300px;
-  padding: 5px 10px;
-  gap: 5px;
-  border: 1px solid var(--textBase);
-  color: var(--primaryText);
-  background-color: var(--mainBg);
-  cursor: pointer;
-}
-
-.inputConditional:hover {
-  border: 1px solid var(--primaryColor);
-}
-
-.variableCheck {
-  color: var(--primaryColor);
-}
-
-.variableMark {
-  color: var(--errorColor);
-}
-
-.conditionalInfos {
-  display: flex;
-  gap: 5px;
-}
-
-.editConditional,
-.deleteConditional {
-  color: var(--textBase);
-  border: none;
-  cursor: pointer;
-}
-
-.editConditional:hover {
-  color: var(--primaryColor);
-}
-
-.deleteConditional:hover {
-  color: var(--errorColor);
+  flex-direction: column;
+  gap: 14px;
+  padding: 15px 20px;
+  box-sizing: border-box;
 }
 
 .word {
   width: 100%;
-  max-width: 794px;
   box-sizing: border-box;
   margin: 0 auto;
   padding: 0;
@@ -182,14 +129,47 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.editorWorkspace {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+
+  width: max-content;
+  margin: 0 auto;
+
+  padding-left: 30px;
+  box-sizing: content-box;
+}
+
+.verticalRulerColumn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  margin-top: 0;
+  transition: top 80ms ease-out;
+}
+
 .editorCanvas {
-  width: 794px;
+  position: relative;
+  width: 210mm;
+  flex: 0 0 210mm;
   transform-origin: top left;
 }
 
+.verticalRulerColumn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  margin: 0;
+  transition: top 80ms ease-out;
+}
+
 .editorContainer {
-  width: 794px;
-  min-width: 794px;
+  width: 210mm;
+  min-width: 210mm;
   max-width: none;
   min-height: unset;
   box-sizing: border-box;
@@ -201,133 +181,31 @@
   overflow: visible;
 }
 
-.toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 900;
+.rulerPage {
+  width: 210mm;
+  margin: 0 auto 4px;
+  padding-left: 0;
+  box-sizing: border-box;
 
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--textBase);
-  border-bottom: var(--mainBg);
-  border-radius: 8px 8px 0 0;
-
-  background: var(--secondaryBg);
-}
-
-.toolbar button {
-  padding: 8px;
-  border: none;
-  color: var(--primaryText);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.toolbar button:hover {
-  color: var(--primaryColor);
-}
-
-.separator {
-  width: 1px;
-  height: 24px;
-  background: var(--textBase);
-}
-
-.toolbar .conditionalActive {
-  color: var(--primaryColor);
-  transition: all 0.2s ease;
-}
-
-.toolbar .saved {
-  color: var(--textBase);
-}
-
-.toolbar .unsaved {
-  color: var(--primaryColor);
-}
-
-.toolbar button.active,
-.toolbar button.active strong,
-.toolbar button.active em,
-.toolbar button.active u {
-  color: var(--primaryColor) !important;
-}
-
-.toolbar .saved:hover {
-  color: var(--textBase) !important;
-  cursor: default;
-}
-
-.conditionalActive svg {
-  transform: scale(1.1);
-}
-
-.toolbar .conditionalDesactive {
-  color: var(--textBase);
-  cursor: default;
-}
-
-.toolbar .conditionalDesactive:hover {
-  color: var(--textBase);
-}
-
-.toolbar select {
-  min-height: 34px;
-  margin: 3px 0;
-  border: none;
-  color: var(--primaryText);
-  border: 1px solid transparent;
-  border-radius: 5px;
-  cursor: pointer;
-}
-
-.toolbar select:hover {
-  color: var(--primaryColor);
-}
-
-.fontSizeSelect option {
-  background-color: var(--mainBg);
-  color: var(--primaryText);
-}
-
-.colorPicker {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.colorOption {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: transform 0.15s ease;
-  outline: 2px solid var(--textBase);
-}
-
-.colorOption:hover {
-  transform: scale(1.15);
-}
-
-.colorSelected {
-  outline: 2px solid var(--primaryColor);
-  outline-offset: 2px;
+  position: relative;
+  z-index: 10;
 }
 
 .editorContainer {
+  position: relative;
+  z-index: 1;
+
+  width: 210mm;
+  min-width: 210mm;
+  max-width: none;
   min-height: unset;
   box-sizing: border-box;
   padding: 0;
-  margin: 0 auto;
+  margin: 0;
   background: whitesmoke;
   border: none;
   box-shadow: none;
+  overflow: visible;
 }
 
 .editor {
@@ -372,205 +250,22 @@
 
 .editor :global(.tiptap h1),
 .editor :global(.tiptap h2),
-.editor :global(.tiptap h3) {
+.editor :global(.tiptap h3),
+.printDocument h1,
+.printDocument h2,
+.printDocument h3 {
   margin: 18px 0 10px;
 }
 
 .editor :global(.tiptap ul),
-.editor :global(.tiptap ol) {
+.editor :global(.tiptap ol),
+.printDocument ul,
+.printDocument ol {
   padding-left: 24px;
 }
 
 .printDocument span {
   font-weight: inherit !important;
-}
-
-.variablePanel {
-  position: fixed;
-  width: 270px;
-  height: 320px;
-  max-height: 320px;
-  right: 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 0 10px 10px 10px;
-  margin-bottom: 5px;
-  border: 1px solid var(--primaryColor);
-  border-radius: 8px;
-  background: var(--mainBg);
-  color: var(--primaryText);
-  z-index: 1000;
-}
-
-.createVariablePanel {
-  width: auto;
-  height: auto;
-  max-height: 325px;
-}
-
-.variableLine {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  align-items: center;
-  white-space: nowrap;
-  color: var(--textBase);
-}
-
-.variableSpan {
-  margin-top: 3px;
-  width: 100%;
-  color: var(--textBase);
-  height: 100%;
-}
-
-.variableBold {
-  color: var(--primaryText);
-}
-
-.variablesBtns {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-}
-
-.btnSaveCancelConditional {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-}
-
-.variableBtn {
-  align-self: flex-start;
-  padding: 9px 14px;
-  border: 1px solid var(--textBase);
-  color: var(--textBase);
-  font-weight: 600;
-  border-radius: 5px;
-  opacity: 0.3;
-}
-
-.visibleBtn {
-  border: 1px solid var(--primaryColor);
-  color: var(--primaryColor);
-  opacity: 1;
-  cursor: pointer;
-}
-
-.visibleBtn:hover {
-  border: 1px solid var(--mainBg);
-  color: var(--mainBg);
-  background-color: var(--primaryColor);
-  cursor: pointer;
-}
-
-.delBtn {
-  border: 1px solid var(--errorColor);
-  color: var(--errorColor);
-  background-color: var(--mainBg);
-  opacity: 1;
-}
-
-.delBtn:hover {
-  border: 1px solid var(--mainBg);
-  color: var(--mainBg);
-  background-color: var(--errorColor);
-}
-
-.cancelCreate {
-  border: 1px solid var(--errorColor);
-  color: var(--errorColor);
-}
-
-.cancelCreate:hover {
-  background-color: var(--errorColor);
-}
-
-.createVariable {
-  border: 1px solid var(--mainBg);
-  color: var(--mainBg);
-  background-color: var(--primaryColor);
-  opacity: 1;
-  cursor: pointer;
-}
-
-.createVariable:hover {
-  border: 1px solid var(--primaryColor);
-  color: var(--primaryColor);
-  background-color: var(--mainBg);
-  cursor: pointer;
-}
-
-.titleCreateVariables {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  width: 100%;
-}
-
-.createVariablesInputs {
-  align-items: center;
-  justify-content: center;
-}
-
-.variableCreate {
-  display: flex;
-  align-items: start;
-  margin-top: 20px;
-  justify-content: space-around;
-  width: 100%;
-}
-
-.variableCreateColumn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.variableCreateColumn textarea {
-  width: 300px;
-  max-width: 300px;
-  min-width: 300px;
-  min-height: 80px;
-}
-
-.colorControl {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-
-.colorControl input {
-  width: 30px;
-  height: 30px;
-  padding: 2px;
-  border: 1px solid #dedede;
-  border-radius: 5px;
-  background: white;
-  cursor: pointer;
-}
-
-.preview {
-  margin-top: 24px;
-  padding: 16px;
-  border: 1px solid #dedede;
-  border-radius: 8px;
-}
-
-.preview h3 {
-  margin: 0 0 10px;
-  font-size: 14px;
-}
-
-.preview p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .editor :global(.contract-variable) {
@@ -611,14 +306,33 @@
   overflow-wrap: break-word;
 }
 
+.editor :global(.tiptap),
+.printDocument {
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #141519;
+  overflow-wrap: break-word;
+}
+
+.editor :global(.tiptap p),
+.printDocument p {
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (max-width: 600px) {
+  .conditionalSection {
+    padding: 12px 5px;
+  }
+}
+
 @media (max-width: 768px) {
   .contractInfo {
     padding: 10px;
-  }
-
-  .contractHeader {
-    flex-wrap: wrap;
-    gap: 10px;
   }
 
   .personsInfos {
@@ -674,7 +388,6 @@
 
 @page {
   size: A4;
-  margin: 25mm;
 
   @bottom-right {
     content: "Página " counter(page) " / " counter(pages);
@@ -692,12 +405,10 @@
     background: #ffffff !important;
   }
 
-  /* Esconde todo o conteúdo da aplicação */
   body * {
     visibility: hidden !important;
   }
 
-  /* Mostra somente o texto do contrato */
   .printDocument,
   .printDocument * {
     visibility: visible !important;
@@ -731,6 +442,10 @@
     margin-bottom: 0;
     orphans: 2;
     widows: 2;
+  }
+
+  .printDocument p:empty {
+    min-height: 1.5em;
   }
 
   .printDocument h1,

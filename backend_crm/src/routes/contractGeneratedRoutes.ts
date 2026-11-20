@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/express";
+import { Prisma } from "@prisma/client";
 import loginRequired from "../middlewares/loginRequired";
 
 import {
@@ -25,6 +26,20 @@ const contractStatuses = ["DRAFT", "FINALIZED", "SIGNED"] as const;
 
 function isValidContent(value: unknown): boolean {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isValidPageMargins(value: unknown): value is Prisma.InputJsonValue {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const margins = value as Record<string, unknown>;
+
+  return ["top", "bottom", "left", "right"].every((key) => {
+    const margin = margins[key];
+
+    return typeof margin === "number" && Number.isFinite(margin) && margin >= 0;
+  });
 }
 
 function isValidId(value: unknown): boolean {
@@ -72,8 +87,16 @@ router.post(
 
     const body = req.body ?? {};
 
-    const { templateId, dealId, name, content, sellerType, buyerType, status } =
-      body;
+    const {
+      templateId,
+      dealId,
+      name,
+      content,
+      sellerType,
+      buyerType,
+      status,
+      pageMargins,
+    } = body;
 
     if (!isValidId(templateId)) {
       return res.status(400).json({
@@ -122,6 +145,12 @@ router.post(
       });
     }
 
+    if (pageMargins !== undefined && !isValidPageMargins(pageMargins)) {
+      return res.status(400).json({
+        error: "As margens do contrato são inválidas.",
+      });
+    }
+
     try {
       const newContract = await addGeneratedContract(
         {
@@ -132,6 +161,7 @@ router.post(
               : Number(dealId),
           name: name.trim(),
           content,
+          ...(pageMargins !== undefined ? { pageMargins } : {}),
           ...(sellerType !== undefined ? { sellerType } : {}),
           ...(buyerType !== undefined ? { buyerType } : {}),
           ...(status !== undefined ? { status } : {}),
@@ -278,6 +308,16 @@ router.put(
       }
 
       updatedData.status = body.status;
+    }
+
+    if (body.pageMargins !== undefined) {
+      if (!isValidPageMargins(body.pageMargins)) {
+        return res.status(400).json({
+          error: "As margens do contrato são inválidas.",
+        });
+      }
+
+      updatedData.pageMargins = body.pageMargins;
     }
 
     if (

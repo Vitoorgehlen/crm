@@ -1,0 +1,87 @@
+.paragraphRuler {
+  position: relative;
+  height: 30px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+
+  background: var(--mainBg);
+  border: none;
+
+  user-select: none;
+}
+
+.rulerTick,
+.rulerTickMajor {
+  position: absolute;
+  bottom: 0;
+
+  width: 1px;
+  height: 7px;
+
+  background: var(--textBase);
+}
+
+.rulerTickMajor {
+  height: 15px;
+}
+
+.rulerTickMajor small {
+  position: absolute;
+  top: -15px;
+  left: 3px;
+
+  display: block;
+  white-space: nowrap;
+  line-height: 1;
+
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--primaryText);
+}
+
+.rulerMarker {
+  position: absolute;
+  z-index: 2;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 14px;
+  height: 14px;
+  padding: 0;
+
+  border: none;
+  background: transparent;
+  color: var(--primaryText);
+
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.rulerMarker svg {
+  display: block;
+  rotate: calc(90deg);
+  width: 14px;
+  height: 14px;
+}
+
+.firstLine {
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.leftIndent {
+  bottom: 0;
+  transform: translateX(-50%);
+  rotate: calc(180deg);
+}
+
+.rightIndent {
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.rulerMarker:hover {
+  color: var(--primaryColor);
+}

@@ -1,0 +1,71 @@
+.verticalRuler {
+  position: relative;
+  width: 28px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+
+  border-left: 1px solid var(--textBase);
+  background: var(--mainBg);
+
+  user-select: none;
+}
+
+.verticalTick,
+.verticalTickMajor {
+  position: absolute;
+  right: 0;
+
+  width: 7px;
+  height: 1px;
+
+  background: var(--textBase);
+}
+
+.verticalTickMajor {
+  width: 15px;
+}
+
+.verticalTickLabel {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--primaryText);
+}
+
+.verticalMarker {
+  position: absolute;
+  z-index: 2;
+  right: -7px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 14px;
+  height: 14px;
+  padding: 0;
+
+  border: none;
+  background: transparent;
+  color: var(--primaryText);
+
+  transform: translateY(-50%);
+
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.verticalMarker svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.verticalMarker:hover {
+  color: var(--primaryColor);
+}

@@ -344,6 +344,7 @@ export default function Contrato() {
             contractId={activeTemplateEditor.contract?.id ?? null}
             contractName={activeTemplateEditor.contract?.name ?? null}
             contractContent={activeTemplateEditor.contract?.content ?? null}
+            pageMargins={activeTemplateEditor.contract?.pageMargins ?? null}
             createdBy={
               activeTemplateEditor.contract?.creator?.name ?? "Não informado"
             }
@@ -366,6 +367,11 @@ export default function Contrato() {
             }
             contractContent={
               generatedContract?.content ?? generatedTemplate?.content ?? null
+            }
+            pageMargins={
+              generatedContract?.pageMargins ??
+              generatedTemplate?.pageMargins ??
+              null
             }
             templateId={
               generatedContract?.templateId ?? generatedTemplate?.id ?? 0

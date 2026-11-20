@@ -15,11 +15,13 @@ export class ContractTemplateError extends Error {
 type AddContractTemplateData = {
   name: string;
   content: Prisma.InputJsonValue;
+  pageMargins?: Prisma.InputJsonValue;
 };
 
 type UpdateContractTemplateData = {
   name?: string;
   content?: Prisma.InputJsonValue;
+  pageMargins?: Prisma.InputJsonValue;
 };
 
 // =====================================================
@@ -51,6 +53,10 @@ export async function addContractTemplate(
   const createData: Prisma.ContractTemplateCreateInput = {
     name: data.name.trim(),
     content: data.content,
+
+    ...(data.pageMargins !== undefined
+      ? { pageMargins: data.pageMargins }
+      : {}),
 
     company: {
       connect: { id: user.companyId },
@@ -161,12 +167,20 @@ export async function updateContractTemplate(
 
     ...(data.content !== undefined ? { content: data.content } : {}),
 
+    ...(data.pageMargins !== undefined
+      ? { pageMargins: data.pageMargins }
+      : {}),
+
     updater: {
       connect: { id: userId },
     },
   };
 
-  if (data.name === undefined && data.content === undefined) {
+  if (
+    data.name === undefined &&
+    data.content === undefined &&
+    data.pageMargins === undefined
+  ) {
     throw new ContractTemplateError(400, "Nenhum campo válido foi informado.");
   }
 

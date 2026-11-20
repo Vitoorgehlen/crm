@@ -1,0 +1,316 @@
+.conditionalHeader {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.conditionalHeader h4 {
+  color: var(--primaryText);
+}
+
+.conditionalFormHeader h4 {
+  margin: 0;
+  color: var(--primaryText);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.conditionalFormHeader p {
+  margin: 4px 0 0;
+  color: var(--textBase);
+  font-size: 12px;
+}
+
+.conditionalList {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+
+.conditionalCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  box-sizing: border-box;
+  border: 1px solid var(--textBase);
+  border-radius: 7px;
+  background: var(--secondaryBg);
+  transition: border-color 0.2s ease;
+}
+
+.cursorPointer {
+  cursor: pointer;
+}
+
+.conditionalCard:hover {
+  border-color: var(--primaryColor);
+}
+
+.conditionalCardContent {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+}
+
+.conditionalToggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 3px;
+  border: none;
+  background: transparent;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.variableCheck {
+  color: var(--primaryColor);
+}
+
+.variableMark {
+  color: var(--errorColor);
+}
+
+.conditionalDescription {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.conditionalDescription strong {
+  color: var(--primaryText);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.conditionalDescription p {
+  margin: 0;
+  max-width: 600px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--textBase);
+  font-size: 11px;
+}
+
+.conditionalActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.editConditional,
+.deleteConditional {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: var(--textBase);
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.editConditional:hover {
+  color: var(--primaryColor);
+}
+
+.deleteConditional:hover {
+  color: var(--errorColor);
+}
+
+.emptyConditional {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 20px;
+  border: 1px dashed var(--textBase);
+  border-radius: 7px;
+  color: var(--textBase);
+}
+
+.emptyConditional svg {
+  font-size: 17px;
+}
+
+.emptyConditional p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.conditionalForm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  padding: 17px;
+  box-sizing: border-box;
+  border: 1px solid var(--primaryColor);
+  border-radius: 8px;
+  background: var(--secondaryBg);
+  animation: conditionalFadeIn 0.2s ease;
+}
+
+.conditionalFormHeader {
+  display: flex;
+  flex-direction: column;
+}
+
+.conditionalFormFields {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+}
+
+.conditionalField {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+
+.conditionalField label {
+  color: var(--primaryText);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.conditionalField input,
+.conditionalField textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.conditionalField textarea {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.conditionalField span {
+  color: var(--textBase);
+  font-size: 10px;
+}
+
+.conditionalFormFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid var(--textBase);
+}
+
+.cancelConditional,
+.saveConditional {
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.cancelConditional {
+  border-color: var(--textBase);
+  background: transparent;
+  color: var(--textBase);
+}
+
+.cancelConditional:hover {
+  border-color: var(--errorColor);
+  color: var(--errorColor);
+}
+
+.saveConditional {
+  border-color: var(--primaryColor);
+  background: var(--primaryColor);
+  color: var(--mainBg);
+}
+
+.saveConditional:hover:not(:disabled) {
+  background: transparent;
+  color: var(--primaryColor);
+}
+
+.saveConditional:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.conditionalInlineInput {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.conditionalDescription {
+  flex: 1;
+  min-width: 0;
+}
+
+.conditionalDescription p {
+  max-width: 100%;
+}
+
+@keyframes conditionalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .conditionalHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .conditionalCard {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .conditionalDescription p {
+    max-width: 180px;
+  }
+
+  .conditionalForm {
+    padding: 12px;
+  }
+
+  .conditionalFormFooter {
+    flex-wrap: wrap;
+  }
+
+  .cancelConditional,
+  .saveConditional {
+    flex: 1;
+  }
+}

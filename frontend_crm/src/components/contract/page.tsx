@@ -12,53 +12,58 @@ import TextAlign from "@tiptap/extension-text-align";
 import { TextStyleKit } from "@tiptap/extension-text-style";
 import { TextSelection } from "@tiptap/pm/state";
 import { PaginationPlus } from "tiptap-pagination-plus";
-import {
-  Fragment,
-  Slice,
-  type Node as ProseMirrorNode,
-} from "@tiptap/pm/model";
+import { Fragment, Slice } from "@tiptap/pm/model";
 
 import {
   ConditionalVariable,
   ContractVariable,
   conditionalProtectionKey,
-} from "@/utils/ContractVariable";
+} from "@/utils/contract/contractVariables";
+import { ParagraphIndent } from "@/utils/contract/ParagraphIndent";
+import ParagraphRuler from "../Tools/contract/ParagraphRuler/page";
+import VerticalRuler from "../Tools/contract/VerticalRuler/page";
 import CustomSelect from "@/components/Tools/Select/CustomSelect";
-import Tooltip from "@/components/Tools/Tooltip/Tooltip";
 import WarningDeal from "@/components/Warning/DefaultWarning";
 
 import {
   ContractProps,
   ContractStatus,
   ContractVariableData,
+  PageMargins,
   PartyValues,
-  PERSON_TYPE_OPTIONS,
   PersonContext,
   PersonType,
+  TextTransform,
 } from "@/types";
 
-import {
-  BsJustify,
-  BsTextCenter,
-  BsTextLeft,
-  BsTextRight,
-} from "react-icons/bs";
-import { IoPrintSharp } from "react-icons/io5";
-import {
-  FaCircleCheck,
-  FaCircleXmark,
-  FaSquareRootVariable,
-} from "react-icons/fa6";
-import { FaEraser, FaPen, FaTrashAlt } from "react-icons/fa";
-import { HiVariable } from "react-icons/hi2";
-import { IoIosSave } from "react-icons/io";
+import { FaTrashAlt } from "react-icons/fa";
 import { IoReturnUpBackOutline } from "react-icons/io5";
 
 import styles from "./page.module.css";
+import {
+  addConditionalToContent,
+  applyTextTransform,
+  buildConditionalContent,
+  CONTRACT_STATUS_OPTIONS,
+  createEmptyPartyValues,
+  DEFAULT_PAGE_MARGINS,
+  getContextOptions,
+  getInitialPageMargins,
+  getVariableDescription,
+  getVariableText,
+  PAGE_GAP,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  PARTY_OPTIONS,
+  resetTextFormatting,
+  transformTextCase,
+} from "@/utils/contract/contractEditorHelpers";
+import ContractToolbar from "./toolbar/page";
+import PartyVariablePanel from "./partyVariablesPanel/page";
+import CreatePartyVariablePanel from "./partyVariablesPanel/createPartyVariables";
+import ConditionalVariableSection from "./conditionalSection/page";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
-
-type TextTransform = "uppercase" | "capitalize" | "lowercase";
 
 export default function ContractEditor(props: ContractProps) {
   const { contractId, contractName, contractContent, onBack, onDeleted } =
@@ -76,6 +81,12 @@ export default function ContractEditor(props: ContractProps) {
   const [buyerType, setBuyerType] = useState<PersonType>(
     props.mode === "generated" ? props.buyerType : "SINGULAR_M",
   );
+
+  const initialPageMargins = getInitialPageMargins(props.pageMargins);
+
+  const [pageMargins, setPageMargins] =
+    useState<PageMargins>(initialPageMargins);
+
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
   const [showDeleteWarning, setShowDeleteWarning] = useState(false);
@@ -85,7 +96,6 @@ export default function ContractEditor(props: ContractProps) {
 
   const [variables, setVariables] = useState<ContractVariableData[]>([]);
   const [selectedVariableId, setSelectedVariableId] = useState("");
-  const [conditionalVersion, setConditionalVersion] = useState(0);
   const [variableType, setVariableType] = useState<"party" | "conditional">(
     "party",
   );
@@ -103,39 +113,14 @@ export default function ContractEditor(props: ContractProps) {
   const [isOpenVariables, setIsOpenVariables] = useState(false);
   const [isOpenCreateVariables, setIsOpenCreateVariables] = useState(false);
   const [isOpenCreateConditional, setIsOpenCreateConditional] = useState(false);
+  const [verticalRulerTop, setVerticalRulerTop] = useState(0);
 
-  const partyOptions = {
-    buyer: PERSON_TYPE_OPTIONS,
-    seller: PERSON_TYPE_OPTIONS.map((option) => ({
-      ...option,
-      label: option.label.replace("Comprador", "Vendedor"),
-    })),
-  };
+  const contextOptions = getContextOptions(sellerType, buyerType);
+  const statusOptions = CONTRACT_STATUS_OPTIONS;
 
-  const contextOptions: { value: PersonContext; label: string }[] = [
-    { value: "seller", label: getPersonLabel("seller") },
-    { value: "buyer", label: getPersonLabel("buyer") },
-  ];
-
-  const emptyPartyValues = {
-    buyer: Object.fromEntries(
-      PERSON_TYPE_OPTIONS.map(({ value }) => [value, ""]),
-    ),
-    seller: Object.fromEntries(
-      PERSON_TYPE_OPTIONS.map(({ value }) => [value, ""]),
-    ),
-  } as PartyValues;
+  const emptyPartyValues = createEmptyPartyValues();
 
   const [partyValues, setPartyValues] = useState<PartyValues>(emptyPartyValues);
-
-  const statusOptions: {
-    label: string;
-    value: ContractStatus;
-  }[] = [
-    { label: "Rascunho", value: "DRAFT" },
-    { label: "Finalizado", value: "FINALIZED" },
-    { label: "Assinado", value: "SIGNED" },
-  ];
 
   const variableContextQuery = (() => {
     if (props.mode === "template") {
@@ -154,18 +139,6 @@ export default function ContractEditor(props: ContractProps) {
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
 
-  function getVariableDescription(
-    variable: ContractVariableData,
-    context: PersonContext,
-  ): string {
-    const offset = context === "buyer" ? 4 : 0;
-
-    return variable.options
-      .slice(offset, offset + 4)
-      .filter((option) => option.trim() !== "")
-      .join(" / ");
-  }
-
   function resetVariables() {
     setNewVariableName("");
     setPartyValues(emptyPartyValues);
@@ -181,13 +154,6 @@ export default function ContractEditor(props: ContractProps) {
     setIsOpenVariables(false);
   }
 
-  function getPersonLabel(context: PersonContext): string {
-    const personType = context === "seller" ? sellerType : buyerType;
-    const options = partyOptions[context];
-
-    return options.find((option) => option.value === personType)?.label ?? "";
-  }
-
   const variableInsert = (variableId: string) => {
     if (!editor) return;
 
@@ -195,19 +161,44 @@ export default function ContractEditor(props: ContractProps) {
 
     if (!variable || variable.variableType !== "party") return;
 
+    const insertion = partyInsertionRef.current;
+
+    const from = insertion?.from ?? editor.state.selection.from;
+    const to = insertion?.to ?? editor.state.selection.to;
+
+    const fontSize = insertion?.fontSize ?? getFontSizeAtPosition(from);
+
     editor
       .chain()
       .focus()
-      .insertContent({
-        type: "contractVariable",
-        attrs: {
-          variableId: `${personContext}.${variable.id}`,
-          variableName: variable.label,
-          displayText: getVariableText(variable, personContext),
+      .insertContentAt({ from, to }, [
+        {
+          type: "contractVariable",
+          attrs: {
+            variableId: `${personContext}.${variable.id}`,
+            variableName: variable.label,
+            displayText: getVariableText(
+              variable,
+              personContext,
+              sellerType,
+              buyerType,
+            ),
+            fontSize,
+          },
         },
-      })
-      .insertContent(" ")
+        {
+          type: "text",
+          text: " ",
+        },
+      ])
+      .setTextSelection(from + 2)
       .run();
+
+    partyInsertionRef.current = {
+      from: from + 2,
+      to: from + 2,
+      fontSize,
+    };
   };
 
   function refreshVariables(
@@ -221,7 +212,7 @@ export default function ContractEditor(props: ContractProps) {
       variableList.map((variable) => [String(variable.id), variable]),
     );
 
-    const options = partyOptions[context];
+    const options = PARTY_OPTIONS[context];
     const index = options.findIndex((option) => option.value === personType);
 
     if (index === -1) return;
@@ -285,27 +276,20 @@ export default function ContractEditor(props: ContractProps) {
     });
   }
 
-  function getVariableText(
-    variable: ContractVariableData,
-    context: PersonContext,
-  ): string {
-    if (variable.variableType === "conditional") {
-      return variable.options[0] ?? variable.label;
-    }
-
-    const personType = context === "seller" ? sellerType : buyerType;
-    const options = partyOptions[context];
-
-    const index = options.findIndex((option) => option.value === personType);
-    const contextOffset = context === "buyer" ? 4 : 0;
-
-    return variable.options[contextOffset + index] ?? variable.label;
-  }
-
   function openVariablesPanel() {
     const button = variablesButtonRef.current;
 
     if (!button) return;
+
+    if (editor) {
+      const { from, to } = editor.state.selection;
+
+      partyInsertionRef.current = {
+        from,
+        to,
+        fontSize: getFontSizeAtPosition(from),
+      };
+    }
 
     const rect = button.getBoundingClientRect();
 
@@ -315,6 +299,23 @@ export default function ContractEditor(props: ContractProps) {
 
     setSelectedVariableId("");
     setIsOpenVariables(true);
+  }
+
+  function getFontSizeAtPosition(position: number): string {
+    if (!editor) return "12px";
+
+    const { node, offset } = editor.view.domAtPos(position);
+
+    const adjacentNode = node.childNodes[offset] ?? node.childNodes[offset - 1];
+
+    const element =
+      adjacentNode instanceof HTMLElement
+        ? adjacentNode
+        : (adjacentNode?.parentElement ??
+          (node instanceof HTMLElement ? node : node.parentElement) ??
+          editor.view.dom);
+
+    return window.getComputedStyle(element).fontSize;
   }
 
   function openCreateConditionalVariable() {
@@ -440,8 +441,6 @@ export default function ContractEditor(props: ContractProps) {
     if (tr.docChanged) {
       editor.view.dispatch(tr);
     }
-
-    setConditionalVersion((prev) => prev + 1);
   }
 
   function insertConditionalAtCursor(variable: ContractVariableData) {
@@ -529,10 +528,6 @@ export default function ContractEditor(props: ContractProps) {
     setConditionalText(variable.options[0] ?? variable.label);
 
     setError("");
-
-    setIsOpenVariables(false);
-    setIsOpenCreateVariables(false);
-    setIsOpenCreateConditional(true);
   }
 
   function refreshConditionalVariableContent(variable: ContractVariableData) {
@@ -679,59 +674,6 @@ export default function ContractEditor(props: ContractProps) {
     }
   }
 
-  function addConditionalToContent(
-    nodes: JSONContent[],
-    conditionalId: string,
-    variableName: string,
-  ): JSONContent[] {
-    return nodes.map((node) => {
-      const updatedNode: JSONContent = { ...node };
-
-      if (node.type === "contractVariable") {
-        const attrs = node.attrs ?? {};
-
-        const current = Array.isArray(attrs.conditionalVariables)
-          ? (attrs.conditionalVariables as string[])
-          : [];
-
-        updatedNode.attrs = {
-          ...attrs,
-          conditionalVariables: current.includes(conditionalId)
-            ? current
-            : [...current, conditionalId],
-        };
-      }
-
-      if (node.type === "text") {
-        const marks = (node.marks ?? []).filter(
-          (mark) => mark.type !== "conditionalVariable",
-        );
-
-        updatedNode.marks = [
-          ...marks,
-          {
-            type: "conditionalVariable",
-            attrs: {
-              variableId: conditionalId,
-              variableName,
-              enabled: false,
-            },
-          },
-        ];
-      }
-
-      if (node.content?.length) {
-        updatedNode.content = addConditionalToContent(
-          node.content,
-          conditionalId,
-          variableName,
-        );
-      }
-
-      return updatedNode;
-    });
-  }
-
   function isConditionalVariableEnabled(variableId: string): boolean {
     if (!editor) return false;
 
@@ -804,8 +746,6 @@ export default function ContractEditor(props: ContractProps) {
       setSelectedVariableId((prev) =>
         prev === String(variableId) ? "" : prev,
       );
-
-      setConditionalVersion((prev) => prev + 1);
     } catch (err) {
       console.error("Erro ao remover variável:", err);
 
@@ -847,6 +787,7 @@ export default function ContractEditor(props: ContractProps) {
           ? {
               name: name.trim(),
               content,
+              pageMargins,
               ...(contractId === null ? { templateId: props.templateId } : {}),
               dealId: props.dealId,
               sellerType,
@@ -856,6 +797,7 @@ export default function ContractEditor(props: ContractProps) {
           : {
               name: name.trim(),
               content,
+              pageMargins,
             };
 
       const requestBody = JSON.stringify(payload);
@@ -895,6 +837,8 @@ export default function ContractEditor(props: ContractProps) {
 
       savedMetadataRef.current = JSON.stringify({
         name: payload.name,
+        pageMargins,
+
         ...(props.mode === "generated"
           ? {
               status,
@@ -913,12 +857,14 @@ export default function ContractEditor(props: ContractProps) {
             id: savedId,
             name: data.name ?? payload.name,
             content: data.content ?? content,
+            pageMargins: data.pageMargins ?? pageMargins,
           });
         } else {
           await props.onSaved({
             id: savedId,
             name: data.name ?? payload.name,
             content: data.content ?? content,
+            pageMargins: data.pageMargins ?? pageMargins,
             creator: data.creator ?? null,
             updater: data.updater ?? null,
             createdAt: data.createdAt ?? new Date().toISOString(),
@@ -977,316 +923,19 @@ export default function ContractEditor(props: ContractProps) {
     }
   }
 
-  function transformTextCase(
-    text: string,
-    transform: TextTransform,
-    capitalizationState?: { applied: boolean },
-  ): string {
-    if (transform === "uppercase") {
-      return text.toLocaleUpperCase("pt-BR");
-    }
-
-    if (transform === "lowercase") {
-      return text.toLocaleLowerCase("pt-BR");
-    }
-
-    const lowerText = text.toLocaleLowerCase("pt-BR");
-
-    return lowerText.replace(/\p{L}/u, (letter) => {
-      if (capitalizationState?.applied) {
-        return letter;
-      }
-
-      if (capitalizationState) {
-        capitalizationState.applied = true;
-      }
-
-      return letter.toLocaleUpperCase("pt-BR");
-    });
-  }
-
-  function applyTextTransform(transform: TextTransform) {
-    if (!editor) return;
-
-    if (editor.state.selection.empty) {
-      setError("Selecione um trecho do texto primeiro.");
-      return;
-    }
-
-    setError("");
-
-    editor
-      .chain()
-      .focus()
-      .command(({ tr, state }) => {
-        type TransformOperation =
-          | {
-              kind: "text";
-              from: number;
-              to: number;
-              originalText: string;
-              marks: ProseMirrorNode["marks"];
-              transformedText?: string;
-            }
-          | {
-              kind: "variable";
-              pos: number;
-              attrs: ProseMirrorNode["attrs"];
-              marks: ProseMirrorNode["marks"];
-              transformedText?: string;
-              variableTransform?: TextTransform;
-            };
-
-        const { from, to } = state.selection;
-
-        const operations: TransformOperation[] = [];
-
-        state.doc.nodesBetween(from, to, (node, pos) => {
-          if (node.isText) {
-            const start = Math.max(from, pos);
-            const end = Math.min(to, pos + node.nodeSize);
-
-            if (start >= end) return;
-
-            operations.push({
-              kind: "text",
-              from: start,
-              to: end,
-              originalText: (node.text ?? "").slice(start - pos, end - pos),
-              marks: node.marks,
-            });
-
-            return;
-          }
-
-          if (node.type.name === "contractVariable") {
-            operations.push({
-              kind: "variable",
-              pos,
-              attrs: node.attrs,
-              marks: node.marks,
-            });
-          }
-        });
-
-        if (operations.length === 0) return false;
-
-        operations.sort((a, b) => {
-          const posA = a.kind === "text" ? a.from : a.pos;
-          const posB = b.kind === "text" ? b.from : b.pos;
-
-          return posA - posB;
-        });
-
-        const capitalizationState = { applied: false };
-
-        for (const operation of operations) {
-          if (operation.kind === "text") {
-            operation.transformedText = transformTextCase(
-              operation.originalText,
-              transform,
-              capitalizationState,
-            );
-          } else {
-            const alreadyCapitalized = capitalizationState.applied;
-
-            operation.transformedText = transformTextCase(
-              String(operation.attrs.displayText ?? ""),
-              transform,
-              capitalizationState,
-            );
-
-            operation.variableTransform =
-              transform === "capitalize"
-                ? alreadyCapitalized
-                  ? "lowercase"
-                  : "capitalize"
-                : transform;
-          }
-        }
-
-        for (const operation of [...operations].reverse()) {
-          if (operation.kind === "text") {
-            if (operation.transformedText === operation.originalText) {
-              continue;
-            }
-
-            tr.replaceWith(
-              operation.from,
-              operation.to,
-              state.schema.text(
-                operation.transformedText ?? "",
-                operation.marks,
-              ),
-            );
-          } else {
-            tr.setNodeMarkup(
-              operation.pos,
-              undefined,
-              {
-                ...operation.attrs,
-                displayText: operation.transformedText,
-                textTransform: operation.variableTransform,
-              },
-              operation.marks,
-            );
-          }
-        }
-
-        return true;
-      })
-      .run();
-  }
-
-  function findFirstTextNode(nodes: JSONContent[]): JSONContent | undefined {
-    for (const node of nodes) {
-      if (node.type === "text") {
-        return node;
-      }
-
-      if (node.content?.length) {
-        const found = findFirstTextNode(node.content);
-
-        if (found) return found;
-      }
-    }
-
-    return undefined;
-  }
-
-  function buildConditionalContent(
-    text: string,
-    source: {
-      content: JSONContent[];
-      openStart: number;
-      openEnd: number;
-    },
+  function updatePageMargins(
+    changes: Partial<Pick<PageMargins, "top" | "bottom">>,
   ) {
-    const firstParagraph = source.content.find(
-      (node) => node.type === "paragraph",
-    );
-
-    const firstText = findFirstTextNode(source.content);
-
-    return {
-      content: [
-        {
-          type: "paragraph",
-          ...(firstParagraph?.attrs ? { attrs: firstParagraph.attrs } : {}),
-          content: [
-            {
-              type: "text",
-              text,
-              ...(firstText?.marks?.length ? { marks: firstText.marks } : {}),
-            },
-          ],
-        },
-      ],
-      openStart: source.openStart,
-      openEnd: source.openEnd,
+    const nextMargins = {
+      ...pageMarginsRef.current,
+      ...changes,
     };
-  }
 
-  function resetTextFormatting() {
-    if (!editor) return;
+    pageMarginsRef.current = nextMargins;
 
-    const { state, view } = editor;
-    const { from, to, empty } = state.selection;
-    const tr = state.tr;
+    setPageMargins(nextMargins);
 
-    setError("");
-    setSuccess("");
-
-    const preserveConditionalMarks = (marks: typeof state.storedMarks) =>
-      marks?.filter((mark) => mark.type.name === "conditionalVariable") ?? [];
-
-    if (empty) {
-      tr.setStoredMarks(
-        preserveConditionalMarks(
-          state.storedMarks ?? state.selection.$from.marks(),
-        ),
-      );
-
-      view.dispatch(tr);
-      view.focus();
-      return;
-    }
-
-    state.doc.nodesBetween(from, to, (node, pos) => {
-      if (node.type.name === "paragraph" || node.type.name === "heading") {
-        if (node.attrs.textAlign) {
-          tr.setNodeMarkup(
-            pos,
-            undefined,
-            {
-              ...node.attrs,
-              textAlign: null,
-            },
-            node.marks,
-          );
-        }
-      }
-
-      if (!node.isInline) return;
-
-      if (node.isText) {
-        const start = Math.max(from, pos);
-        const end = Math.min(to, pos + node.nodeSize);
-
-        if (start >= end) return;
-
-        node.marks.forEach((mark) => {
-          if (mark.type.name === "conditionalVariable") return;
-
-          tr.removeMark(start, end, mark.type);
-        });
-
-        return;
-      }
-
-      const preservedMarks = node.marks.filter(
-        (mark) => mark.type.name === "conditionalVariable",
-      );
-
-      if (node.type.name === "contractVariable") {
-        const [context, variableId] = String(node.attrs.variableId ?? "").split(
-          ".",
-        );
-
-        const variable = variables.find(
-          (item) => String(item.id) === variableId,
-        );
-
-        const displayText =
-          variable?.variableType === "party" &&
-          (context === "seller" || context === "buyer")
-            ? getVariableText(variable, context)
-            : undefined;
-
-        const attrs = {
-          ...node.attrs,
-          textTransform: null,
-          ...(displayText !== undefined ? { displayText } : {}),
-        };
-
-        tr.setNodeMarkup(pos, undefined, attrs, preservedMarks);
-
-        return;
-      }
-
-      if (node.marks.some((mark) => mark.type.name !== "conditionalVariable")) {
-        tr.setNodeMarkup(pos, undefined, node.attrs, preservedMarks);
-      }
-    });
-
-    tr.setStoredMarks(
-      preserveConditionalMarks(
-        state.storedMarks ?? state.selection.$from.marks(),
-      ),
-    );
-
-    view.dispatch(tr.scrollIntoView());
-    view.focus();
+    editor?.commands.updateMargins(nextMargins);
   }
 
   const partyVariableOptions = variables
@@ -1297,6 +946,9 @@ export default function ContractEditor(props: ContractProps) {
       description: getVariableDescription(variable, personContext),
     }));
 
+  const editorWorkspaceRef = useRef<HTMLDivElement>(null);
+
+  const editorCanvasRef = useRef<HTMLDivElement>(null);
   const variablesRef = useRef<ContractVariableData[]>([]);
   const variablesPanelRef = useRef<HTMLDivElement>(null);
   const variablesButtonRef = useRef<HTMLButtonElement>(null);
@@ -1305,6 +957,13 @@ export default function ContractEditor(props: ContractProps) {
   const pendingNavigationRef = useRef<(() => void) | null>(null);
   const successRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const pageMarginsRef = useRef<PageMargins>(initialPageMargins);
+  const conditionalSectionRef = useRef<HTMLDivElement>(null);
+  const partyInsertionRef = useRef<{
+    from: number;
+    to: number;
+    fontSize: string;
+  } | null>(null);
 
   const conditionalSelectionRef = useRef<{
     from: number;
@@ -1325,6 +984,7 @@ export default function ContractEditor(props: ContractProps) {
   const savedMetadataRef = useRef(
     JSON.stringify({
       name: (contractName ?? "").trim(),
+      pageMargins: initialPageMargins,
       ...(props.mode === "generated"
         ? {
             status: props.status,
@@ -1353,23 +1013,25 @@ export default function ContractEditor(props: ContractProps) {
       TextAlign.configure({
         types: ["heading", "paragraph"],
       }),
+
+      ParagraphIndent,
+
       ContractVariable,
       ConditionalVariable,
 
       PaginationPlus.configure({
-        pageWidth: 794,
-        pageHeight: 1123,
-
-        pageGap: 40,
+        pageWidth: PAGE_WIDTH,
+        pageHeight: PAGE_HEIGHT,
+        pageGap: PAGE_GAP,
 
         pageGapBorderSize: 1,
         pageGapBorderColor: "var(--primaryColor)",
         pageBreakBackground: "var(--mainBg)",
 
-        marginTop: 95,
-        marginBottom: 95,
-        marginLeft: 94.5,
-        marginRight: 94.5,
+        marginTop: initialPageMargins.top,
+        marginBottom: initialPageMargins.bottom,
+        marginLeft: initialPageMargins.left,
+        marginRight: initialPageMargins.right,
 
         contentMarginTop: 0,
         contentMarginBottom: 0,
@@ -1396,6 +1058,7 @@ export default function ContractEditor(props: ContractProps) {
       const { selection, doc } = editor.state;
 
       const fontSizes = new Set<string>();
+      const paragraphAttrs = editor.getAttributes("paragraph");
 
       if (selection.empty) {
         fontSizes.add(editor.getAttributes("textStyle").fontSize ?? "12px");
@@ -1417,8 +1080,11 @@ export default function ContractEditor(props: ContractProps) {
         underline: editor.isActive("underline"),
 
         fontSize: fontSizes.size > 1 ? "" : ([...fontSizes][0] ?? "12px"),
-
         color: editor.getAttributes("textStyle").color ?? "#141519",
+
+        indentLeft: Number(paragraphAttrs.indentLeft ?? 0),
+        indentRight: Number(paragraphAttrs.indentRight ?? 0),
+        firstLineIndent: Number(paragraphAttrs.firstLineIndent ?? 0),
       };
     },
   });
@@ -1502,12 +1168,10 @@ export default function ContractEditor(props: ContractProps) {
 
     const conditionalContent =
       variableType === "conditional" && conditionalSelection
-        ? isEditing
-          ? buildConditionalContent(
-              conditionalText.trim(),
-              conditionalSelection.content,
-            )
-          : conditionalSelection.content
+        ? buildConditionalContent(
+            conditionalText.trim(),
+            conditionalSelection.content,
+          )
         : undefined;
 
     const variableOwner =
@@ -1554,59 +1218,50 @@ export default function ContractEditor(props: ContractProps) {
       if (variableType === "conditional" && !isEditing) {
         const selection = conditionalSelectionRef.current;
 
-        if (!editor || !selection || !data.id) {
+        if (!editor || !selection || !data.id || !conditionalContent) {
           setError("Não foi possível aplicar a variável ao texto.");
           return;
         }
 
         const conditionalId = `conditional.${data.id}`;
 
-        editor
-          .chain()
-          .setTextSelection({
-            from: selection.from,
-            to: selection.to,
-          })
-          .setMark("conditionalVariable", {
-            variableId: conditionalId,
-            variableName: label,
-            enabled: false,
-          })
-          .run();
+        const content = addConditionalToContent(
+          conditionalContent.content,
+          conditionalId,
+          label,
+        );
 
-        const { from, to } = selection;
-        const tr = editor.state.tr;
+        const fragment = Fragment.fromJSON(editor.schema, content);
 
-        editor.state.doc.nodesBetween(from, to, (node, pos) => {
-          if (node.type.name !== "contractVariable") return;
+        const slice = new Slice(
+          fragment,
+          conditionalContent.openStart,
+          conditionalContent.openEnd,
+        );
 
-          const current = Array.isArray(node.attrs.conditionalVariables)
-            ? node.attrs.conditionalVariables
-            : [];
+        const tr = editor.state.tr.replaceRange(
+          selection.from,
+          selection.to,
+          slice,
+        );
 
-          if (current.includes(conditionalId)) return;
+        const cursorPosition = tr.mapping.map(selection.from, 1);
 
-          tr.setNodeMarkup(
-            pos,
-            undefined,
-            {
-              ...node.attrs,
-              conditionalVariables: [...current, conditionalId],
-            },
-            node.marks,
-          );
-        });
+        const cursorSelection = TextSelection.near(
+          tr.doc.resolve(cursorPosition),
+          1,
+        );
 
-        if (tr.docChanged) {
-          editor.view.dispatch(tr);
-        }
+        tr.setSelection(cursorSelection);
 
-        editor
-          .chain()
-          .setTextSelection(selection.to)
-          .unsetMark("conditionalVariable")
-          .focus()
-          .run();
+        tr.setStoredMarks(
+          cursorSelection.$from
+            .marks()
+            .filter((mark) => mark.type.name !== "conditionalVariable"),
+        );
+
+        editor.view.dispatch(tr.scrollIntoView());
+        editor.view.focus();
 
         conditionalSelectionRef.current = null;
       }
@@ -1684,6 +1339,12 @@ export default function ContractEditor(props: ContractProps) {
   useEffect(() => {
     if (!editor) return;
 
+    editor.commands.updateMargins(pageMargins);
+  }, [editor, pageMargins]);
+
+  useEffect(() => {
+    if (!editor) return;
+
     const updateUnsavedChanges = () => {
       if (!contentInitializedRef.current) return;
 
@@ -1691,6 +1352,8 @@ export default function ContractEditor(props: ContractProps) {
 
       const currentMetadata = JSON.stringify({
         name: name.trim(),
+        pageMargins,
+
         ...(props.mode === "generated"
           ? {
               status,
@@ -1714,15 +1377,24 @@ export default function ContractEditor(props: ContractProps) {
     return () => {
       editor.off("update", updateUnsavedChanges);
     };
-  }, [editor, name, status, sellerType, buyerType, props.mode]);
+  }, [editor, name, status, sellerType, buyerType, pageMargins, props.mode]);
 
   useEffect(() => {
     const nextName = contractName ?? "";
 
+    const nextMargins: PageMargins = {
+      ...DEFAULT_PAGE_MARGINS,
+      ...(props.pageMargins ?? {}),
+    };
+
     setName(nextName);
+    setPageMargins(nextMargins);
+
+    pageMarginsRef.current = nextMargins;
 
     savedMetadataRef.current = JSON.stringify({
       name: nextName.trim(),
+      pageMargins: nextMargins,
       ...(props.mode === "generated"
         ? {
             status: props.status,
@@ -1731,7 +1403,7 @@ export default function ContractEditor(props: ContractProps) {
           }
         : {}),
     });
-  }, [contractId, contractName]);
+  }, [contractId, contractName, props.pageMargins]);
 
   useEffect(() => {
     if (!editor) return;
@@ -1857,11 +1529,22 @@ export default function ContractEditor(props: ContractProps) {
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Node;
+
+      const clickedInsidePanel = variablesPanelRef.current?.contains(target);
+
+      const clickedInsideConditional =
+        conditionalSectionRef.current?.contains(target);
+
+      const clickedOpenButton = variablesButtonRef.current?.contains(target);
+
       if (
-        variablesPanelRef.current &&
-        !variablesPanelRef.current.contains(event.target as Node)
-      )
+        !clickedInsidePanel &&
+        !clickedInsideConditional &&
+        !clickedOpenButton
+      ) {
         resetVariables();
+      }
     }
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -1905,752 +1588,385 @@ export default function ContractEditor(props: ContractProps) {
     };
   }, [editor, contractContent]);
 
+  useEffect(() => {
+    if (!editor) return;
+
+    let frameId = 0;
+
+    function updateVerticalRuler() {
+      if (!editor) return;
+      cancelAnimationFrame(frameId);
+
+      frameId = requestAnimationFrame(() => {
+        if (editor.isDestroyed) return;
+
+        const workspace = editorWorkspaceRef.current;
+        if (!workspace) return;
+
+        try {
+          const { from } = editor.state.selection;
+          const cursorRect = editor.view.coordsAtPos(from);
+
+          const workspaceRect = workspace.getBoundingClientRect();
+
+          const gaps = Array.from(
+            workspace.querySelectorAll<HTMLElement>(".rm-pagination-gap"),
+          )
+            .map((gap) => gap.getBoundingClientRect())
+            .filter((rect) => rect.height > 0)
+            .sort((a, b) => a.top - b.top);
+
+          let activePageTop = editor.view.dom.getBoundingClientRect().top;
+
+          for (const gap of gaps) {
+            if (cursorRect.top >= gap.bottom - 1) {
+              activePageTop = gap.bottom;
+            } else {
+              break;
+            }
+          }
+
+          const nextTop = activePageTop - workspaceRect.top;
+
+          setVerticalRulerTop((previous) =>
+            Math.abs(previous - nextTop) > 0.5 ? nextTop : previous,
+          );
+        } catch (error) {
+          console.error("Erro ao atualizar régua vertical:", error);
+        }
+      });
+    }
+
+    editor.on("selectionUpdate", updateVerticalRuler);
+    editor.on("update", updateVerticalRuler);
+
+    const observer = new MutationObserver(updateVerticalRuler);
+
+    observer.observe(editor.view.dom, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    });
+
+    window.addEventListener("resize", updateVerticalRuler);
+    window.addEventListener("scroll", updateVerticalRuler, true);
+
+    updateVerticalRuler();
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      observer.disconnect();
+
+      editor.off("selectionUpdate", updateVerticalRuler);
+      editor.off("update", updateVerticalRuler);
+
+      window.removeEventListener("resize", updateVerticalRuler);
+      window.removeEventListener("scroll", updateVerticalRuler, true);
+    };
+  }, [editor]);
+
   if (isLoading || !token || !editor) return null;
 
   return (
     <>
       <div className={styles.page}>
         <main className={styles.main}>
-          <div className={styles.contractInfos}>
-            <div className={`glass ${styles.contractInfo}`}>
-              <div className={styles.contractHeader}>
+          <div className={`glass ${styles.contractInfo}`}>
+            <div className={styles.contractHeader}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (hasUnsavedChanges) {
+                    pendingNavigationRef.current = onBack;
+                    setShowUnsavedWarning(true);
+                    return;
+                  }
+
+                  onBack();
+                }}
+              >
+                <IoReturnUpBackOutline />
+                Voltar às pastas
+              </button>
+
+              {contractId !== null && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (hasUnsavedChanges) {
-                      pendingNavigationRef.current = onBack;
-                      setShowUnsavedWarning(true);
-                      return;
-                    }
-
-                    onBack();
-                  }}
-                  className={styles.back}
+                  onClick={() => setShowDeleteWarning(true)}
                 >
-                  <IoReturnUpBackOutline />
-                  Voltar às pastas
+                  <FaTrashAlt />
+                  Apagar contrato
                 </button>
-
-                {contractId !== null && (
-                  <button
-                    type="button"
-                    onClick={() => setShowDeleteWarning(true)}
-                    className={styles.back}
-                  >
-                    <FaTrashAlt />
-                    Apagar contrato
-                  </button>
-                )}
-              </div>
-              <input
-                type="text"
-                className={`form-base ${styles.formTitle}`}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Nome do contrato"
-              />
-              <p ref={errorRef} className="error" role="alert">
-                {error}
-              </p>
-
-              <p ref={successRef} className={styles.saveSuccess} role="alert">
-                {success}
-              </p>
-
-              {!success && !error && (
-                <p>Ajuste os dados dos promitentes e da negociação abaixo</p>
-              )}
-              <div className={styles.personsInfos}>
-                <div className={styles.personInfos}>
-                  <h4>Promitente</h4>
-                  <CustomSelect<PersonType>
-                    options={partyOptions.seller}
-                    value={
-                      partyOptions.seller.find(
-                        (option) => option.value === sellerType,
-                      ) ?? null
-                    }
-                    onChange={(option) => {
-                      if (!option) return;
-
-                      setSellerType(option.value);
-                      refreshVariables("seller", option.value);
-                    }}
-                  />
-                </div>
-
-                <div className={styles.personInfos}>
-                  <h4>Promitente</h4>
-                  <CustomSelect<PersonType>
-                    options={partyOptions.buyer}
-                    value={
-                      partyOptions.buyer.find(
-                        (option) => option.value === buyerType,
-                      ) ?? null
-                    }
-                    onChange={(option) => {
-                      if (!option) return;
-
-                      setBuyerType(option.value);
-                      refreshVariables("buyer", option.value);
-                    }}
-                  />
-                </div>
-              </div>
-              <div className={styles.personsInfos}>
-                <div className={styles.personInfos}>
-                  <h4>Status</h4>
-                  <CustomSelect<ContractStatus>
-                    options={statusOptions}
-                    value={
-                      statusOptions.find((option) => option.value === status) ??
-                      null
-                    }
-                    onChange={(option) => {
-                      if (!option) return;
-                      setStatus(option.value);
-                    }}
-                  />
-                </div>
-              </div>
-              {variables
-                .filter((variable) => variable.variableType !== "party")
-                .map((variable) => (
-                  <div
-                    key={String(variable.id)}
-                    className={styles.conditionalVariable}
-                  >
-                    <button
-                      type="button"
-                      className={`glass ${styles.inputConditional}`}
-                      onClick={() =>
-                        toggleConditionalVariable(String(variable.id))
-                      }
-                    >
-                      {variable.label}
-                      {conditionalVersion >= 0 &&
-                        (isConditionalVariableEnabled(String(variable.id)) ? (
-                          <FaCircleCheck className={styles.variableCheck} />
-                        ) : (
-                          <FaCircleXmark className={styles.variableMark} />
-                        ))}
-                    </button>
-
-                    <div className={styles.conditionalInfos}>
-                      <span>{variable.options}</span>
-
-                      <button
-                        type="button"
-                        className={styles.editConditional}
-                        onClick={() => editConditionalVariable(variable)}
-                      >
-                        <FaPen />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.deleteConditional}
-                        onClick={() =>
-                          setVariableToDelete({
-                            id: String(variable.id),
-                            label: variable.label,
-                          })
-                        }
-                      >
-                        <FaTrashAlt />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              {isOpenCreateConditional && (
-                <div className={styles.variableCreate}>
-                  <div className={styles.variableCreateColumn}>
-                    <p>Nome da variável:</p>
-
-                    <input
-                      type="text"
-                      placeholder="Ex: Imóvel financiado"
-                      className={`form-base ${styles.form}`}
-                      value={newVariableName}
-                      maxLength={30}
-                      onChange={(event) =>
-                        setNewVariableName(event.target.value)
-                      }
-                    />
-                  </div>
-                  <div className={styles.variableCreateColumn}>
-                    <p>Trecho selecionado:</p>
-
-                    {editingVariableId ? (
-                      <input
-                        type="text"
-                        placeholder="Variável condicional"
-                        className={`form-base ${styles.form}`}
-                        value={conditionalText}
-                        onChange={(event) => {
-                          const text = event.target.value;
-
-                          setConditionalText(text);
-
-                          if (conditionalSelectionRef.current) {
-                            conditionalSelectionRef.current = {
-                              ...conditionalSelectionRef.current,
-                              text,
-                            };
-                          }
-                        }}
-                      />
-                    ) : (
-                      <p>{conditionalSelectionRef.current?.text}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-              {isOpenCreateConditional && (
-                <div className={styles.btnSaveCancelConditional}>
-                  <button
-                    type="button"
-                    className={`${styles.variableBtn} ${styles.visibleBtn} ${styles.cancelCreate}`}
-                    onClick={resetVariables}
-                  >
-                    Cancelar
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.variableBtn} ${newVariableName !== "" && styles.visibleBtn}`}
-                    onClick={() => createVariable()}
-                  >
-                    {newVariableName === "" ? "Crie um nome" : "Salvar"}
-                  </button>
-                </div>
-              )}
-
-              {props.contractId !== null && (
-                <div className={styles.footer}>
-                  <p>
-                    Criado por: <span>{props.createdBy}</span> em{" "}
-                    {new Date(props.createdAt).toLocaleString("pt-BR")}
-                  </p>
-
-                  <p>
-                    Última edição: <span>{props.updatedBy}</span> em{" "}
-                    {new Date(props.updatedAt).toLocaleString("pt-BR")}
-                  </p>
-                </div>
               )}
             </div>
+
+            <input
+              type="text"
+              className={`form-base ${styles.formTitle}`}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Nome do contrato"
+            />
+
+            <p ref={errorRef} className="error" role="alert">
+              {error}
+            </p>
+
+            <p ref={successRef} className={styles.saveSuccess} role="alert">
+              {success}
+            </p>
+
+            {!success && !error && (
+              <p>Ajuste os dados dos promitentes e da negociação abaixo</p>
+            )}
+
+            <div className={styles.personsInfos}>
+              <div className={styles.personInfos}>
+                <h4>Promitente</h4>
+                <CustomSelect<PersonType>
+                  options={PARTY_OPTIONS.seller}
+                  value={
+                    PARTY_OPTIONS.seller.find(
+                      (option) => option.value === sellerType,
+                    ) ?? null
+                  }
+                  onChange={(option) => {
+                    if (!option) return;
+
+                    setSellerType(option.value);
+                    refreshVariables("seller", option.value);
+                  }}
+                />
+              </div>
+
+              <div className={styles.personInfos}>
+                <h4>Promitente</h4>
+                <CustomSelect<PersonType>
+                  options={PARTY_OPTIONS.buyer}
+                  value={
+                    PARTY_OPTIONS.buyer.find(
+                      (option) => option.value === buyerType,
+                    ) ?? null
+                  }
+                  onChange={(option) => {
+                    if (!option) return;
+
+                    setBuyerType(option.value);
+                    refreshVariables("buyer", option.value);
+                  }}
+                />
+              </div>
+            </div>
+            <div className={styles.personsInfos}>
+              <div className={styles.personInfos}>
+                <h4>Status</h4>
+                <CustomSelect<ContractStatus>
+                  options={statusOptions}
+                  value={
+                    statusOptions.find((option) => option.value === status) ??
+                    null
+                  }
+                  onChange={(option) => {
+                    if (!option) return;
+                    setStatus(option.value);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div
+              ref={conditionalSectionRef}
+              className={styles.conditionalSection}
+            >
+              <ConditionalVariableSection
+                variables={variables}
+                editingVariableId={editingVariableId}
+                conditionalText={conditionalText}
+                isOpenCreateConditional={isOpenCreateConditional}
+                newVariableName={newVariableName}
+                setNewVariableName={setNewVariableName}
+                isConditionalVariableEnabled={isConditionalVariableEnabled}
+                toggleConditionalVariable={toggleConditionalVariable}
+                editConditionalVariable={editConditionalVariable}
+                setConditionalText={setConditionalText}
+                createVariable={createVariable}
+                resetVariables={resetVariables}
+                setVariableToDelete={setVariableToDelete}
+              />
+            </div>
+
+            {props.contractId !== null && (
+              <div className={styles.footer}>
+                <p>
+                  Criado por: <span>{props.createdBy}</span> em{" "}
+                  {new Date(props.createdAt).toLocaleString("pt-BR")}
+                </p>
+
+                <p>
+                  Última edição: <span>{props.updatedBy}</span> em{" "}
+                  {new Date(props.updatedAt).toLocaleString("pt-BR")}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className={styles.word}>
-            <div className={`glass ${styles.toolbar}`}>
-              <Tooltip label="Negrito">
-                <button
-                  type="button"
-                  className={toolbarState?.bold ? styles.active : ""}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => editor.chain().focus().toggleBold().run()}
-                >
-                  <strong>B</strong>
-                </button>
-              </Tooltip>
+            <ContractToolbar
+              editor={editor}
+              variablesButtonRef={variablesButtonRef}
+              toolbarState={toolbarState}
+              pageWidth={PAGE_WIDTH}
+              verticalRulerWidth={28}
+              indentLeft={
+                DEFAULT_PAGE_MARGINS.left + (toolbarState?.indentLeft ?? 0)
+              }
+              indentRight={
+                DEFAULT_PAGE_MARGINS.right + (toolbarState?.indentRight ?? 0)
+              }
+              firstLineIndent={toolbarState?.firstLineIndent ?? 0}
+              onRulerChange={(changes) => {
+                const adjustedChanges = { ...changes };
 
-              <Tooltip label="Itálico">
-                <button
-                  type="button"
-                  className={toolbarState?.italic ? styles.active : ""}
-                  onClick={() => editor.chain().focus().toggleItalic().run()}
-                >
-                  <em>I</em>
-                </button>
-              </Tooltip>
-
-              <Tooltip label="Sublinhado">
-                <button
-                  type="button"
-                  className={toolbarState?.underline ? styles.active : ""}
-                  onClick={() => editor.chain().focus().toggleUnderline().run()}
-                >
-                  <u>U</u>
-                </button>
-              </Tooltip>
-
-              <span className={styles.separator} />
-              <Tooltip label="Limpar toda a formatação">
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={resetTextFormatting}
-                >
-                  <FaEraser />
-                </button>
-              </Tooltip>
-
-              <span className={styles.separator} />
-
-              <Tooltip label="Maiúsculas">
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyTextTransform("uppercase")}
-                >
-                  <strong>AA</strong>
-                </button>
-              </Tooltip>
-
-              <Tooltip label="Primeira letra maiúscula">
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyTextTransform("capitalize")}
-                >
-                  <strong>Aa</strong>
-                </button>
-              </Tooltip>
-
-              <Tooltip label="Minúsculas">
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyTextTransform("lowercase")}
-                >
-                  <strong>aa</strong>
-                </button>
-              </Tooltip>
-
-              <span className={styles.separator} />
-
-              <Tooltip label="Tamanho da fonte">
-                <select
-                  value={toolbarState?.fontSize ?? "12px"}
-                  className={styles.fontSizeSelect}
-                  onChange={(e) => {
-                    if (!editor) return;
-                    editor.chain().focus().setFontSize(e.target.value).run();
-                  }}
-                >
-                  <option value="10px">10 px</option>
-                  <option value="12px">12 px</option>
-                  <option value="14px">14 px</option>
-                  <option value="16px">16 px</option>
-                  <option value="18px">18 px</option>
-                  <option value="24px">24 px</option>
-                </select>
-              </Tooltip>
-
-              <Tooltip label="Cor da fonte">
-                <div className={styles.colorPicker}>
-                  {["#141519", "#FF0000", "#0000FF", "#FFFF00"].map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-label={`Cor ${color}`}
-                      title={color}
-                      className={`${styles.colorOption} ${
-                        toolbarState?.color === color
-                          ? styles.colorSelected
-                          : ""
-                      }`}
-                      style={{ backgroundColor: color }}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        if (!editor) return;
-                        editor.chain().focus().setColor(color).run();
-                      }}
-                    />
-                  ))}
-                </div>
-              </Tooltip>
-
-              <span className={styles.separator} />
-
-              <Tooltip label="Alinhar à esquerda">
-                <button
-                  type="button"
-                  onClick={() =>
-                    editor.chain().focus().setTextAlign("left").run()
-                  }
-                >
-                  <BsTextLeft />
-                </button>
-              </Tooltip>
-
-              <Tooltip label="Centralizar">
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    editor.chain().focus().setTextAlign("center").run();
-                  }}
-                >
-                  <BsTextCenter />
-                </button>
-              </Tooltip>
-
-              <Tooltip label="Justificar">
-                <button
-                  type="button"
-                  onClick={() =>
-                    editor.chain().focus().setTextAlign("justify").run()
-                  }
-                >
-                  <BsJustify />
-                </button>
-              </Tooltip>
-
-              <Tooltip label="Alinhar à direita">
-                <button
-                  type="button"
-                  onClick={() =>
-                    editor.chain().focus().setTextAlign("right").run()
-                  }
-                >
-                  <BsTextRight />
-                </button>
-              </Tooltip>
-
-              <span className={styles.separator} />
-
-              <Tooltip label="Variáveis">
-                <button
-                  ref={variablesButtonRef}
-                  type="button"
-                  onClick={openVariablesPanel}
-                >
-                  <FaSquareRootVariable />
-                </button>
-              </Tooltip>
-
-              <Tooltip
-                label={
-                  hasTextSelection
-                    ? "Adicionar condicional"
-                    : "Selecione um trecho do texto"
+                if (changes.indentLeft !== undefined) {
+                  adjustedChanges.indentLeft = Math.max(
+                    0,
+                    changes.indentLeft - DEFAULT_PAGE_MARGINS.left,
+                  );
                 }
-              >
-                <button
-                  ref={variablesButtonRef}
-                  type="button"
-                  className={
-                    hasTextSelection
-                      ? styles.conditionalActive
-                      : styles.conditionalDesactive
-                  }
-                  onClick={openCreateConditionalVariable}
-                >
-                  <HiVariable />
-                </button>
-              </Tooltip>
 
-              <Tooltip label="Salvar">
-                <button
-                  type="button"
-                  onClick={() => handleSaveContract(contractId)}
-                  className={hasUnsavedChanges ? styles.unsaved : styles.saved}
-                >
-                  <IoIosSave />
-                </button>
-              </Tooltip>
+                if (changes.indentRight !== undefined) {
+                  adjustedChanges.indentRight = Math.max(
+                    0,
+                    changes.indentRight - DEFAULT_PAGE_MARGINS.right,
+                  );
+                }
 
-              <Tooltip label="Imprimir">
-                <button type="button" onClick={() => window.print()}>
-                  <IoPrintSharp />
-                </button>
-              </Tooltip>
-            </div>
+                editor.commands.setParagraphIndent(adjustedChanges);
+              }}
+              hasTextSelection={hasTextSelection}
+              hasUnsavedChanges={hasUnsavedChanges}
+              onResetFormatting={() =>
+                resetTextFormatting(
+                  editor,
+                  variables,
+                  sellerType,
+                  buyerType,
+                  setError,
+                )
+              }
+              onApplyTextTransform={(transform) =>
+                applyTextTransform(editor, transform, setError)
+              }
+              onOpenVariables={openVariablesPanel}
+              onOpenConditional={openCreateConditionalVariable}
+              onSave={() => handleSaveContract(contractId)}
+            />
 
             <div className={styles.editorViewport}>
-              <div className={styles.editorCanvas}>
+              <div ref={editorWorkspaceRef} className={styles.editorWorkspace}>
                 <div
-                  className={styles.editorContainer}
-                  onMouseDownCapture={(event) => {
-                    if (event.button !== 0) return;
-
-                    const target = event.target as HTMLElement;
-
-                    if (target.closest(".ProseMirror")) return;
-
-                    const view = editor.view;
-                    const rect = view.dom.getBoundingClientRect();
-
-                    if (!rect.width || !rect.height) return;
-
-                    const left = Math.max(
-                      rect.left + 1,
-                      Math.min(event.clientX, rect.right - 1),
-                    );
-
-                    const top = Math.max(
-                      rect.top + 1,
-                      Math.min(event.clientY, rect.bottom - 1),
-                    );
-
-                    const result = view.posAtCoords({ left, top });
-
-                    if (!result) return;
-
-                    event.preventDefault();
-
-                    const selection = TextSelection.near(
-                      view.state.doc.resolve(result.pos),
-                      1,
-                    );
-
-                    view.dispatch(
-                      view.state.tr.setSelection(selection).scrollIntoView(),
-                    );
-
-                    view.focus();
+                  className={styles.verticalRulerColumn}
+                  style={{
+                    top: `${verticalRulerTop}px`,
                   }}
                 >
-                  <EditorContent editor={editor} className={styles.editor} />
+                  <VerticalRuler
+                    height={PAGE_HEIGHT}
+                    marginTop={pageMargins.top}
+                    marginBottom={pageMargins.bottom}
+                    onChange={updatePageMargins}
+                  />
+                </div>
+
+                <div className={styles.editorCanvas}>
+                  <div
+                    className={styles.editorContainer}
+                    onMouseDownCapture={(event) => {
+                      if (event.button !== 0) return;
+
+                      const target = event.target as HTMLElement;
+
+                      if (target.closest(".ProseMirror")) return;
+                      if (target.closest(".page")) return;
+
+                      const view = editor.view;
+                      const rect = view.dom.getBoundingClientRect();
+
+                      if (!rect.width || !rect.height) return;
+
+                      const left = Math.max(
+                        rect.left + 1,
+                        Math.min(event.clientX, rect.right - 1),
+                      );
+
+                      const top = Math.max(
+                        rect.top + 1,
+                        Math.min(event.clientY, rect.bottom - 1),
+                      );
+
+                      const result = view.posAtCoords({ left, top });
+
+                      if (!result) return;
+
+                      event.preventDefault();
+
+                      const selection = TextSelection.near(
+                        view.state.doc.resolve(result.pos),
+                        1,
+                      );
+
+                      view.dispatch(
+                        view.state.tr.setSelection(selection).scrollIntoView(),
+                      );
+
+                      view.focus();
+                    }}
+                  >
+                    <EditorContent editor={editor} className={styles.editor} />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           {isOpenVariables && (
-            <div
-              ref={variablesPanelRef}
-              className={`${styles.variablePanel} ${styles.test}`}
-              style={{
-                top: cardPosition.top,
-              }}
-            >
-              <h3>Variáveis</h3>
-
-              <div className={styles.variableLine}>
-                <span>Atribuir a:</span>
-                <CustomSelect<PersonContext>
-                  options={contextOptions}
-                  value={
-                    contextOptions.find(
-                      (option) => option.value === personContext,
-                    ) ?? null
-                  }
-                  onChange={(option) => {
-                    if (!option) return;
-                    setPersonContext(option.value);
-                  }}
-                />
-              </div>
-
-              <div className={styles.variableLine}>
-                <span>Variável</span>
-                <CustomSelect<string>
-                  options={partyVariableOptions}
-                  solidBg={true}
-                  value={
-                    partyVariableOptions.find(
-                      (option) => option.value === selectedVariableId,
-                    ) ?? null
-                  }
-                  onChange={(option) => {
-                    if (!option) return;
-                    setSelectedVariableId(option.value);
-                  }}
-                />
-              </div>
-
-              {variables.find(
-                (item) => String(item.id) === selectedVariableId,
-              ) ? (
-                <span className={styles.variableSpan}>
-                  Prévia:{" "}
-                  <strong className={styles.variableBold}>
-                    {getVariableText(
-                      variables.find(
-                        (item) => String(item.id) === selectedVariableId,
-                      )!,
-                      personContext,
-                    )}
-                  </strong>
-                </span>
-              ) : (
-                <span className={styles.variableSpan} />
-              )}
-
-              <div className={styles.variablesBtns}>
-                {selectedVariableId === "" ? (
-                  <button
-                    type="button"
-                    className={`${styles.variableBtn} ${styles.createVariable}`}
-                    onClick={() => {
-                      setIsOpenCreateVariables(true);
-                      setIsOpenCreateConditional(false);
-                      setIsOpenVariables(false);
-                      setVariableType("party");
-                      setNewVariableName("");
-                    }}
-                  >
-                    + Criar nova
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className={`${styles.variableBtn} ${styles.delBtn}`}
-                      onClick={() => {
-                        const variable = variables.find(
-                          (item) => String(item.id) === selectedVariableId,
-                        );
-
-                        if (!variable) return;
-
-                        setVariableToDelete({
-                          id: selectedVariableId,
-                          label: variable.label,
-                        });
-                        setIsOpenVariables(false);
-                      }}
-                    >
-                      Excluir
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.variableBtn} ${styles.visibleBtn}`}
-                      onClick={() => {
-                        const variable = variables.find(
-                          (item) => String(item.id) === selectedVariableId,
-                        );
-
-                        if (!variable || variable.variableType !== "party")
-                          return;
-
-                        const options = variable.options;
-
-                        setEditingVariableId(String(variable.id));
-                        setNewVariableName(variable.label);
-
-                        setPartyValues({
-                          seller: {
-                            SINGULAR_M: options[0] ?? "",
-                            SINGULAR_F: options[1] ?? "",
-                            PLURAL_M: options[2] ?? "",
-                            PLURAL_F: options[3] ?? "",
-                          },
-                          buyer: {
-                            SINGULAR_M: options[4] ?? "",
-                            SINGULAR_F: options[5] ?? "",
-                            PLURAL_M: options[6] ?? "",
-                            PLURAL_F: options[7] ?? "",
-                          },
-                        });
-
-                        setVariableType("party");
-                        setIsOpenCreateConditional(false);
-                        setIsOpenVariables(false);
-                        setIsOpenCreateVariables(true);
-                      }}
-                    >
-                      Editar
-                    </button>
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  className={`${styles.variableBtn} ${
-                    selectedVariableId !== "" && styles.createVariable
-                  }`}
-                  onClick={() => variableInsert(selectedVariableId)}
-                >
-                  {selectedVariableId !== "" ? "Inserir" : "Inserir ao texto"}
-                </button>
-              </div>
-            </div>
+            <PartyVariablePanel
+              panelRef={variablesPanelRef}
+              top={cardPosition.top}
+              contextOptions={contextOptions}
+              partyVariableOptions={partyVariableOptions}
+              personContext={personContext}
+              setPersonContext={setPersonContext}
+              selectedVariableId={selectedVariableId}
+              setSelectedVariableId={setSelectedVariableId}
+              variables={variables}
+              getVariableText={getVariableText}
+              sellerType={sellerType}
+              buyerType={buyerType}
+              setIsOpenVariables={setIsOpenVariables}
+              setIsOpenCreateVariables={setIsOpenCreateVariables}
+              setIsOpenCreateConditional={setIsOpenCreateConditional}
+              setVariableType={setVariableType}
+              setNewVariableName={setNewVariableName}
+              setVariableToDelete={setVariableToDelete}
+              setEditingVariableId={setEditingVariableId}
+              setPartyValues={setPartyValues}
+              variableInsert={variableInsert}
+            />
           )}
 
           {isOpenCreateVariables && (
-            <div
-              ref={variablesPanelRef}
-              className={`${styles.variablePanel} ${styles.createVariablePanel}`}
-              style={{
-                top: cardPosition.top,
-              }}
-            >
-              <h3>Criar variáveis</h3>
-
-              <div className={styles.variableLine}>
-                <p>Nome da variável:</p>
-                <input
-                  id="newVariableName"
-                  type="text"
-                  placeholder="Nomeie essa variável"
-                  className={`form-base ${styles.form}`}
-                  value={newVariableName}
-                  maxLength={23}
-                  onChange={(event) => setNewVariableName(event.target.value)}
-                />
-              </div>
-
-              <div className={styles.titleCreateVariables}>
-                <h4>Comprador</h4>
-                <h4>Vendedor</h4>
-              </div>
-
-              <div className={styles.titleCreateVariables}>
-                <div className={styles.createVariablesInputs}>
-                  {partyOptions.buyer.map((person) => (
-                    <div key={`buyer-${person.value}`}>
-                      <input
-                        id={`buyer-${person.value}`}
-                        type="text"
-                        placeholder={person.label}
-                        className={`form-base ${styles.form}`}
-                        value={partyValues.buyer[person.value]}
-                        maxLength={35}
-                        onChange={(event) => {
-                          setPartyValues((prev) => ({
-                            ...prev,
-                            buyer: {
-                              ...prev.buyer,
-                              [person.value]: event.target.value,
-                            },
-                          }));
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <div className={styles.createVariablesInputs}>
-                  {partyOptions.seller.map((person) => (
-                    <div key={`seller-${person.value}`}>
-                      <input
-                        id={`seller-${person.value}`}
-                        type="text"
-                        placeholder={person.label}
-                        className={`form-base ${styles.form}`}
-                        value={partyValues.seller[person.value]}
-                        onChange={(event) => {
-                          setPartyValues((prev) => ({
-                            ...prev,
-                            seller: {
-                              ...prev.seller,
-                              [person.value]: event.target.value,
-                            },
-                          }));
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {canCreateVariable ? (
-                <div>
-                  <button
-                    type="button"
-                    className={`${styles.variableBtn} ${styles.visibleBtn}`}
-                    onClick={() => createVariable()}
-                  >
-                    Salvar
-                  </button>
-                </div>
-              ) : (
-                <span>Por favor, preencha todas as opções.</span>
-              )}
-            </div>
+            <CreatePartyVariablePanel
+              panelRef={variablesPanelRef}
+              top={cardPosition.top}
+              newVariableName={newVariableName}
+              setNewVariableName={setNewVariableName}
+              partyValues={partyValues}
+              setPartyValues={setPartyValues}
+              canCreateVariable={canCreateVariable}
+              createVariable={createVariable}
+            />
           )}
 
           {showUnsavedWarning && (
@@ -2719,6 +2035,19 @@ export default function ContractEditor(props: ContractProps) {
           )}
         </main>
       </div>
+
+      <style>
+        {`
+          @page {
+            size: A4;
+            margin:
+              ${pageMargins.top}px
+              ${pageMargins.right}px
+              ${pageMargins.bottom}px
+              ${pageMargins.left}px;
+          }
+        `}
+      </style>
 
       <div
         className={styles.printDocument}

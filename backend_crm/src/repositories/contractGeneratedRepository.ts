@@ -21,6 +21,7 @@ export type AddGeneratedContractData = {
   dealId?: number | null;
   name: string;
   content: Prisma.InputJsonValue;
+  pageMargins?: Prisma.InputJsonValue;
   sellerType?: ContractPersonType;
   buyerType?: ContractPersonType;
   status?: GeneratedContractStatus;
@@ -31,6 +32,7 @@ export type UpdateGeneratedContractData = {
   dealId?: number | null;
   name?: string;
   content?: Prisma.InputJsonValue;
+  pageMargins?: Prisma.InputJsonValue;
   sellerType?: ContractPersonType;
   buyerType?: ContractPersonType;
   status?: GeneratedContractStatus;
@@ -83,6 +85,7 @@ export async function addGeneratedContract(
       },
       select: {
         id: true,
+        pageMargins: true,
         variables: {
           select: {
             id: true,
@@ -124,6 +127,14 @@ export async function addGeneratedContract(
       data: {
         name: data.name.trim(),
         content: data.content,
+
+        ...(data.pageMargins !== undefined
+          ? { pageMargins: data.pageMargins }
+          : template.pageMargins !== null
+            ? {
+                pageMargins: template.pageMargins as Prisma.InputJsonValue,
+              }
+            : {}),
 
         sellerType: data.sellerType ?? "SINGULAR_M",
         buyerType: data.buyerType ?? "SINGULAR_M",
@@ -348,6 +359,10 @@ export async function updateGeneratedContract(
       ...(data.name !== undefined ? { name: data.name.trim() } : {}),
 
       ...(data.content !== undefined ? { content: data.content } : {}),
+
+      ...(data.pageMargins !== undefined
+        ? { pageMargins: data.pageMargins }
+        : {}),
 
       ...(data.sellerType !== undefined ? { sellerType: data.sellerType } : {}),
 

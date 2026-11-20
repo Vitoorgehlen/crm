@@ -860,6 +860,7 @@ export type SavedContract = {
   id: number;
   name: string;
   content: JSONContent;
+  pageMargins?: PageMargins | null;
   creator: { name: string } | null;
   updater: { name: string } | null;
   createdAt: string;
@@ -886,9 +887,28 @@ type ContractBaseProps = {
   contractId: number | null;
   contractName: string | null;
   contractContent: JSONContent | null;
+  pageMargins?: PageMargins | null;
 
   onBack: () => void;
   onDeleted: (contractId: number) => void;
+};
+
+export type PageMargins = {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+};
+
+export type ConditionalSelection = {
+  from: number;
+  to: number;
+  text: string;
+  content: {
+    content: JSONContent[];
+    openStart: number;
+    openEnd: number;
+  };
 };
 
 export type ContractProps =
@@ -917,3 +937,5 @@ export type ContractProps =
 
       onSaved: (contract: GeneratedContractResponse) => void;
     });
+
+export type TextTransform = "uppercase" | "capitalize" | "lowercase";

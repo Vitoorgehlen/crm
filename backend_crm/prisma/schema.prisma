@@ -493,10 +493,11 @@ model NotePad {
 }
 
 model ContractTemplate {
-  id        Int    @id @default(autoincrement())
-  companyId Int
-  name      String
-  content   Json
+  id          Int    @id @default(autoincrement())
+  companyId   Int
+  name        String
+  content     Json
+  pageMargins Json?
 
   createdBy Int?
   updatedBy Int?
@@ -533,12 +534,13 @@ enum GeneratedContractStatus {
 }
 
 model GeneratedContract {
-  id         Int    @id @default(autoincrement())
-  companyId  Int
-  dealId     Int?
-  templateId Int?
-  name       String
-  content    Json
+  id          Int    @id @default(autoincrement())
+  companyId   Int
+  dealId      Int?
+  templateId  Int?
+  name        String
+  content     Json
+  pageMargins Json?
 
   sellerType ContractPersonType @default(SINGULAR_M)
   buyerType  ContractPersonType @default(SINGULAR_M)

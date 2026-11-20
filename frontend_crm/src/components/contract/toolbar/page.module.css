@@ -1,0 +1,132 @@
+.toolbarContainer {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  flex-shrink: 0;
+  border: 1px solid var(--textBase);
+  border-bottom: var(--mainBg);
+  border-radius: 8px 8px 0 0;
+
+  background: var(--secondaryBg);
+}
+
+.toolbar {
+  width: 100%;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 5px 0 0 5px;
+}
+
+.rulerContainer {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.toolbar button {
+  padding: 8px;
+  border: none;
+  color: var(--primaryText);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  color: var(--primaryColor);
+}
+
+.separator {
+  width: 1px;
+  height: 24px;
+  background: var(--textBase);
+}
+
+.toolbar .conditionalActive {
+  color: var(--primaryColor);
+  transition: all 0.2s ease;
+}
+
+.toolbar .saved {
+  color: var(--textBase);
+}
+
+.toolbar .unsaved {
+  color: var(--primaryColor);
+}
+
+.toolbar button.active,
+.toolbar button.active strong,
+.toolbar button.active em,
+.toolbar button.active u {
+  color: var(--primaryColor) !important;
+}
+
+.toolbar .saved:hover {
+  color: var(--textBase) !important;
+  cursor: default;
+}
+
+.conditionalActive svg {
+  transform: scale(1.1);
+}
+
+.toolbar .conditionalDesactive {
+  color: var(--textBase);
+  cursor: default;
+}
+
+.toolbar .conditionalDesactive:hover {
+  color: var(--textBase);
+}
+
+.toolbar select {
+  min-height: 34px;
+  margin: 3px 0;
+  border: none;
+  color: var(--primaryText);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.toolbar select:hover {
+  color: var(--primaryColor);
+}
+
+.fontSizeSelect option {
+  background-color: var(--mainBg);
+  color: var(--primaryText);
+}
+
+.colorPicker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.colorOption {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+  outline: 2px solid var(--textBase);
+}
+
+.colorOption:hover {
+  transform: scale(1.15);
+}
+
+.colorSelected {
+  outline: 2px solid var(--primaryColor);
+  outline-offset: 2px;
+}

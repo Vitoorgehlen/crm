@@ -109,7 +109,7 @@ function VariableView({ node }: { node: ProseMirrorNode }) {
     fontStyle: isItalic ? "italic" : undefined,
     textDecoration: isUnderline ? "underline" : undefined,
     color: textStyleMark?.attrs.color || undefined,
-    fontSize: textStyleMark?.attrs.fontSize || undefined,
+    fontSize: node.attrs.fontSize || textStyleMark?.attrs.fontSize || undefined,
   };
 
   return (
@@ -142,6 +142,17 @@ export const ContractVariable = Node.create({
       optionIndex: { default: 0 },
       conditionalVariables: { default: [] },
 
+      fontSize: {
+        default: null,
+
+        parseHTML: (element) => (element as HTMLElement).style.fontSize || null,
+
+        renderHTML: (attributes) =>
+          attributes.fontSize
+            ? { style: `font-size: ${attributes.fontSize}` }
+            : {},
+      },
+
       textTransform: {
         default: null,
 
@@ -168,6 +179,7 @@ export const ContractVariable = Node.create({
             displayText:
               el.getAttribute("data-display-text") || el.textContent || "",
             optionIndex: Number(el.getAttribute("data-option-index") || 0),
+            fontSize: el.style.fontSize || null,
           };
         },
       },
