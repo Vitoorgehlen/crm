@@ -1,11 +1,14 @@
 .wrapper {
   position: relative;
   display: inline-flex;
+  overflow: visible;
+  z-index: 200;
 }
 
 .tooltip {
   position: absolute;
   bottom: -35px;
+  z-index: 9999;
 
   background: #111;
   color: #fff;
@@ -15,12 +18,16 @@
 
   white-space: nowrap;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s ease;
 }
 
 .wrapper:hover .tooltip {
   opacity: 1;
+  visibility: visible;
 }
 
 /* alinhamentos */

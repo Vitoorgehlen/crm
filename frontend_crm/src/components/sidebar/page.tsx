@@ -27,6 +27,7 @@ const Sidebar = () => {
 
   const expensePlan = planRules?.includes("EXPENSE_DASHBOARD");
   const requestPlan = planRules?.includes("DELETE_REQUESTS");
+  const contractPlan = planRules?.includes("GENERATEDCONTRACT");
 
   const fetchDeleteRequest = async () => {
     if (!permissions.includes("ALL_DEAL_DELETE")) return;
@@ -144,7 +145,7 @@ const Sidebar = () => {
                 <p className={`linkText ${styles.linkText}`}>Financeiro</p>
               </div>
             </Link>
-            {permissions.includes("ALL_DEAL_DELETE") && expensePlan && (
+            {permissions.includes("ALL_DEAL_READ") && expensePlan && (
               <Link href="/desempenho" onClick={() => setIsOpen(false)}>
                 <div
                   className={`${pathname === "/desempenho" && styles.active} ${styles.icons} ${styles.hoverUnderline}`}
@@ -177,16 +178,18 @@ const Sidebar = () => {
                 </div>
               </Link>
             )}
-            {permissions.includes("ALL_DEAL_DELETE") && expensePlan && (
-              <Link href="/contrato" onClick={() => setIsOpen(false)}>
-                <div
-                  className={`${pathname === "/contrato" && styles.active} ${styles.icons} ${styles.hoverUnderline}`}
-                >
-                  <LiaFileContractSolid className={styles.logos} />
-                  <p className={`linkText ${styles.linkText}`}>Contrato</p>
-                </div>
-              </Link>
-            )}
+            {(permissions.includes("CONTRACT_READ") ||
+              permissions.includes("CONTRACT_TEMPLATE_READ")) &&
+              contractPlan && (
+                <Link href="/contrato" onClick={() => setIsOpen(false)}>
+                  <div
+                    className={`${pathname === "/contrato" && styles.active} ${styles.icons} ${styles.hoverUnderline}`}
+                  >
+                    <LiaFileContractSolid className={styles.logos} />
+                    <p className={`linkText ${styles.linkText}`}>Contrato</p>
+                  </div>
+                </Link>
+              )}
           </div>
           <div className={styles.sidebarSettings}>
             <Link href="/config" onClick={() => setIsOpen(false)}>

@@ -104,21 +104,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    setIsLoading(true);
-    const savedToken = localStorage.getItem("token");
-    const savedPlanRules = localStorage.getItem("planRules");
-    const savedUserType = localStorage.getItem("userType") as
-      | "user"
-      | "superuser"
-      | null;
-    if (savedToken && savedUserType) {
-      setToken(savedToken);
-      setUserType(savedUserType);
-      setUserId(getUserIdFromToken(savedToken));
-      if (savedPlanRules) setPlanRules(JSON.parse(savedPlanRules));
-      if (savedUserType === "user") fetchPermissions(savedToken);
-    }
-    setIsLoading(false);
+    const initializeAuth = async () => {
+      try {
+        const savedToken = localStorage.getItem("token");
+        const savedPlanRules = localStorage.getItem("planRules");
+        const savedUserType = localStorage.getItem("userType") as
+          | "user"
+          | "superuser"
+          | null;
+
+        if (savedToken && savedUserType) {
+          setToken(savedToken);
+          setUserType(savedUserType);
+          setUserId(getUserIdFromToken(savedToken));
+
+          if (savedPlanRules) {
+            setPlanRules(JSON.parse(savedPlanRules));
+          }
+
+          if (savedUserType === "user") {
+            await fetchPermissions(savedToken);
+          }
+        }
+      } catch (err) {
+        console.error("Erro ao recuperar autenticação:", err);
+
+        setToken(null);
+        setUserType(null);
+        setUserId(null);
+        setPermissions([]);
+        setPlanRules(null);
+
+        localStorage.removeItem("token");
+        localStorage.removeItem("userType");
+        localStorage.removeItem("planRules");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    initializeAuth();
   }, []);
 
   return (

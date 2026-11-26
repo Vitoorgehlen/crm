@@ -74,7 +74,7 @@ router.post(
       });
     } catch (err) {
       console.error(err);
-      res.status(403).json({ error: "Erro ao criar o valor de nota." });
+      res.status(403).json({ error: "Erro ao criar a empresa." });
     }
   },
 );
@@ -208,7 +208,7 @@ router.put(
       res.status(200).json(newCompany);
     } catch (err) {
       console.error(err);
-      res.status(403).json({ error: "Erro ao criar o valor de nota." });
+      res.status(403).json({ error: "Erro ao editar a empresa." });
     }
   },
 );

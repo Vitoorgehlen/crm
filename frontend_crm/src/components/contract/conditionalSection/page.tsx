@@ -8,6 +8,7 @@ import { FaPen, FaTrashAlt } from "react-icons/fa";
 import { HiVariable } from "react-icons/hi2";
 
 import styles from "./page.module.css";
+import Tooltip from "@/components/Tools/Tooltip/Tooltip";
 
 interface Props {
   variables: ContractVariableData[];
@@ -76,18 +77,19 @@ export default function ConditionalVariableSection({
               }}
             >
               <div className={styles.conditionalCardContent}>
-                <button
-                  type="button"
-                  className={styles.conditionalToggle}
-                  onClick={() => toggleConditionalVariable(id)}
-                  title="Ativar ou desativar variável"
-                >
-                  {enabled ? (
-                    <FaCircleCheck className={styles.variableCheck} />
-                  ) : (
-                    <FaCircleXmark className={styles.variableMark} />
-                  )}
-                </button>
+                <Tooltip label="Ativar ou desativar variável">
+                  <button
+                    type="button"
+                    className={styles.conditionalToggle}
+                    onClick={() => toggleConditionalVariable(id)}
+                  >
+                    {enabled ? (
+                      <FaCircleCheck className={styles.variableCheck} />
+                    ) : (
+                      <FaCircleXmark className={styles.variableMark} />
+                    )}
+                  </button>
+                </Tooltip>
 
                 <div className={styles.conditionalDescription}>
                   <strong>{variable.label}</strong>
@@ -132,30 +134,32 @@ export default function ConditionalVariableSection({
                   </>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      className={styles.editConditional}
-                      onClick={() => editConditionalVariable(variable)}
-                      aria-label={`Editar ${variable.label}`}
-                      title="Editar"
-                    >
-                      <FaPen />
-                    </button>
+                    <Tooltip label="Editar">
+                      <button
+                        type="button"
+                        className={styles.editConditional}
+                        onClick={() => editConditionalVariable(variable)}
+                        aria-label={`Editar ${variable.label}`}
+                      >
+                        <FaPen />
+                      </button>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      className={styles.deleteConditional}
-                      onClick={() =>
-                        setVariableToDelete({
-                          id,
-                          label: variable.label,
-                        })
-                      }
-                      aria-label={`Excluir ${variable.label}`}
-                      title="Excluir"
-                    >
-                      <FaTrashAlt />
-                    </button>
+                    <Tooltip label="Excluir">
+                      <button
+                        type="button"
+                        className={styles.deleteConditional}
+                        onClick={() =>
+                          setVariableToDelete({
+                            id,
+                            label: variable.label,
+                          })
+                        }
+                        aria-label={`Excluir ${variable.label}`}
+                      >
+                        <FaTrashAlt />
+                      </button>
+                    </Tooltip>
                   </>
                 )}
               </div>

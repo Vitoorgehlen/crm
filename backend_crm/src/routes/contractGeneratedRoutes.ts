@@ -1,6 +1,5 @@
 import { Router, Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/express";
-import { Prisma } from "@prisma/client";
 import loginRequired from "../middlewares/loginRequired";
 
 import {
@@ -8,69 +7,9 @@ import {
   deleteGeneratedContract,
   getGeneratedContract,
   updateGeneratedContract,
-  GeneratedContractError,
 } from "../repositories/contractGeneratedRepository";
 
-import type { UpdateGeneratedContractData } from "../repositories/contractGeneratedRepository";
-
 const router = Router();
-
-const personTypes = [
-  "SINGULAR_M",
-  "SINGULAR_F",
-  "PLURAL_M",
-  "PLURAL_F",
-] as const;
-
-const contractStatuses = ["DRAFT", "FINALIZED", "SIGNED"] as const;
-
-function isValidContent(value: unknown): boolean {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function isValidPageMargins(value: unknown): value is Prisma.InputJsonValue {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-
-  const margins = value as Record<string, unknown>;
-
-  return ["top", "bottom", "left", "right"].every((key) => {
-    const margin = margins[key];
-
-    return typeof margin === "number" && Number.isFinite(margin) && margin >= 0;
-  });
-}
-
-function isValidId(value: unknown): boolean {
-  const id = Number(value);
-
-  return (
-    value !== null &&
-    value !== undefined &&
-    value !== "" &&
-    Number.isInteger(id) &&
-    id > 0
-  );
-}
-
-function handleError(res: Response, error: unknown, fallback: string) {
-  console.error(error);
-
-  if (error instanceof GeneratedContractError) {
-    return res.status(error.statusCode).json({
-      error: error.message,
-    });
-  }
-
-  return res.status(500).json({
-    error: fallback,
-  });
-}
-
-// =====================================================
-// CREATE GENERATED CONTRACT
-// =====================================================
 
 router.post(
   "/generatedContract",
@@ -79,14 +18,9 @@ router.post(
     const { user } = req as AuthenticatedRequest;
     const userId = user?.id;
 
-    if (!userId) {
-      return res.status(400).json({
-        error: "Usuário inválido.",
-      });
-    }
+    if (!userId) return res.status(400).json({ error: "Usuário inválido." });
 
-    const body = req.body ?? {};
-
+    const body = req.body;
     const {
       templateId,
       dealId,
@@ -96,89 +30,98 @@ router.post(
       buyerType,
       status,
       pageMargins,
+      allowedUserIds,
     } = body;
 
-    if (!isValidId(templateId)) {
-      return res.status(400).json({
-        error: "Selecione um modelo válido.",
-      });
-    }
+    const parsedTemplateId = Number(templateId);
 
     if (
-      dealId !== undefined &&
-      dealId !== null &&
-      dealId !== "" &&
-      !isValidId(dealId)
-    ) {
-      return res.status(400).json({
-        error: "Negócio inválido.",
-      });
-    }
+      templateId === null ||
+      templateId === undefined ||
+      templateId === "" ||
+      !Number.isInteger(parsedTemplateId) ||
+      parsedTemplateId <= 0
+    )
+      return res.status(400).json({ error: "Modelo inválido." });
 
-    if (typeof name !== "string" || !name.trim()) {
-      return res.status(400).json({
-        error: "Informe o nome do contrato.",
-      });
-    }
+    const parsedDealId =
+      dealId === undefined || dealId === null || dealId === ""
+        ? null
+        : Number(dealId);
 
-    if (!isValidContent(content)) {
-      return res.status(400).json({
-        error: "O conteúdo do contrato é inválido.",
-      });
-    }
+    if (
+      parsedDealId !== null &&
+      (!Number.isInteger(parsedDealId) || parsedDealId <= 0)
+    )
+      return res.status(400).json({ error: "Negócio inválido." });
 
-    if (sellerType !== undefined && !personTypes.includes(sellerType)) {
-      return res.status(400).json({
-        error: "Tipo do vendedor inválido.",
-      });
-    }
+    if (typeof name !== "string" || !name.trim())
+      return res.status(400).json({ error: "Informe o nome do contrato." });
 
-    if (buyerType !== undefined && !personTypes.includes(buyerType)) {
-      return res.status(400).json({
-        error: "Tipo do comprador inválido.",
-      });
-    }
+    if (
+      content === null ||
+      typeof content !== "object" ||
+      Array.isArray(content)
+    )
+      return res.status(400).json({ error: "Conteúdo do contrato inválido." });
 
-    if (status !== undefined && !contractStatuses.includes(status)) {
+    if (sellerType === undefined || buyerType === undefined)
       return res.status(400).json({
-        error: "Status do contrato inválido.",
+        error: "Vendedor ou comprador inválidos.",
       });
-    }
 
-    if (pageMargins !== undefined && !isValidPageMargins(pageMargins)) {
-      return res.status(400).json({
-        error: "As margens do contrato são inválidas.",
-      });
-    }
+    if (status === undefined)
+      return res.status(400).json({ error: "Status do contrato inválido." });
+
+    if (
+      allowedUserIds !== undefined &&
+      (!Array.isArray(allowedUserIds) ||
+        !allowedUserIds.every(
+          (id: unknown) => Number.isInteger(id) && (id as number) > 0,
+        ))
+    )
+      return res.status(400).json({ error: "Lista de usuários inválida." });
+
+    if (
+      pageMargins !== undefined &&
+      (pageMargins === null ||
+        typeof pageMargins !== "object" ||
+        Array.isArray(pageMargins) ||
+        !["top", "bottom", "left", "right"].every(
+          (key) =>
+            typeof (pageMargins as Record<string, unknown>)[key] === "number" &&
+            Number.isFinite((pageMargins as Record<string, number>)[key]) &&
+            (pageMargins as Record<string, number>)[key] >= 0,
+        ) ||
+        !Object.keys(pageMargins).every((key) =>
+          ["top", "bottom", "left", "right"].includes(key),
+        ))
+    )
+      return res.status(400).json({ error: "Margens são inválidas." });
 
     try {
       const newContract = await addGeneratedContract(
         {
-          templateId: Number(templateId),
-          dealId:
-            dealId === undefined || dealId === null || dealId === ""
-              ? null
-              : Number(dealId),
+          templateId: parsedTemplateId,
+          dealId: parsedDealId,
           name: name.trim(),
           content,
           ...(pageMargins !== undefined ? { pageMargins } : {}),
           ...(sellerType !== undefined ? { sellerType } : {}),
           ...(buyerType !== undefined ? { buyerType } : {}),
           ...(status !== undefined ? { status } : {}),
+          ...(allowedUserIds !== undefined ? { allowedUserIds } : {}),
         },
         userId,
       );
 
       return res.status(201).json(newContract);
-    } catch (error) {
-      return handleError(res, error, "Erro ao criar o contrato.");
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ error: "Erro ao criar o contrato" });
     }
   },
 );
-
-// =====================================================
-// GET GENERATED CONTRACTS
-// =====================================================
 
 router.get(
   "/generatedContract",
@@ -187,25 +130,18 @@ router.get(
     const { user } = req as AuthenticatedRequest;
     const userId = user?.id;
 
-    if (!userId) {
-      return res.status(400).json({
-        error: "Usuário inválido.",
-      });
-    }
+    if (!userId) return res.status(400).json({ error: "Usuário inválido." });
 
     try {
       const contracts = await getGeneratedContract(userId);
 
       return res.status(200).json(contracts);
-    } catch (error) {
-      return handleError(res, error, "Erro ao buscar contratos.");
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ error: "Erro ao buscar contratos." });
     }
   },
 );
-
-// =====================================================
-// UPDATE GENERATED CONTRACT
-// =====================================================
 
 router.put(
   "/generatedContract/:id",
@@ -214,121 +150,125 @@ router.put(
     const { user } = req as AuthenticatedRequest;
     const userId = user?.id;
 
-    if (!userId) {
-      return res.status(400).json({
-        error: "Usuário inválido.",
-      });
-    }
+    if (!userId) return res.status(400).json({ error: "Usuário inválido." });
 
     const id = Number(req.params.id);
 
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
-        error: "ID inválido.",
-      });
-    }
+    if (!Number.isInteger(id) || id <= 0)
+      return res.status(400).json({ error: "ID inválido." });
 
     const body = req.body ?? {};
 
-    const updatedData: UpdateGeneratedContractData = {};
+    const {
+      name,
+      content,
+      dealId,
+      templateId,
+      sellerType,
+      buyerType,
+      status,
+      pageMargins,
+      allowedUserIds,
+    } = body;
 
-    // Nome
-    if (body.name !== undefined) {
-      if (typeof body.name !== "string" || !body.name.trim()) {
-        return res.status(400).json({
-          error: "Nome do contrato inválido.",
-        });
-      }
+    if (name !== undefined && (typeof name !== "string" || !name.trim()))
+      return res.status(400).json({ error: "Nome do contrato inválido." });
 
-      updatedData.name = body.name.trim();
+    if (
+      content !== undefined &&
+      (content === null ||
+        typeof content !== "object" ||
+        Array.isArray(content))
+    )
+      return res.status(400).json({
+        error: "Conteúdo do contrato inválido.",
+      });
+
+    const hasDealId = Object.prototype.hasOwnProperty.call(body, "dealId");
+
+    if (hasDealId && dealId !== null) {
+      const parsedDealId = Number(dealId);
+
+      if (dealId === "" || !Number.isInteger(parsedDealId) || parsedDealId <= 0)
+        return res.status(400).json({ error: "Negócio inválido." });
     }
 
-    // Conteúdo
-    if (body.content !== undefined) {
-      if (!isValidContent(body.content)) {
-        return res.status(400).json({
-          error: "Conteúdo do contrato inválido.",
-        });
-      }
+    const hasTemplateId = Object.prototype.hasOwnProperty.call(
+      body,
+      "templateId",
+    );
 
-      updatedData.content = body.content;
-    }
+    if (hasTemplateId && templateId !== null) {
+      const parsedTemplateId = Number(templateId);
 
-    // Negócio
-    if (Object.prototype.hasOwnProperty.call(body, "dealId")) {
-      if (body.dealId !== null && !isValidId(body.dealId)) {
-        return res.status(400).json({
-          error: "Negócio inválido.",
-        });
-      }
-
-      updatedData.dealId = body.dealId === null ? null : Number(body.dealId);
-    }
-
-    // Modelo de origem: somente para conferir que não mudou
-    if (Object.prototype.hasOwnProperty.call(body, "templateId")) {
-      if (body.templateId !== null && !isValidId(body.templateId)) {
-        return res.status(400).json({
-          error: "Modelo inválido.",
-        });
-      }
-
-      updatedData.templateId =
-        body.templateId === null ? null : Number(body.templateId);
-    }
-
-    // Tipo do vendedor
-    if (body.sellerType !== undefined) {
-      if (!personTypes.includes(body.sellerType)) {
-        return res.status(400).json({
-          error: "Tipo do vendedor inválido.",
-        });
-      }
-
-      updatedData.sellerType = body.sellerType;
-    }
-
-    // Tipo do comprador
-    if (body.buyerType !== undefined) {
-      if (!personTypes.includes(body.buyerType)) {
-        return res.status(400).json({
-          error: "Tipo do comprador inválido.",
-        });
-      }
-
-      updatedData.buyerType = body.buyerType;
-    }
-
-    // Status
-    if (body.status !== undefined) {
-      if (!contractStatuses.includes(body.status)) {
-        return res.status(400).json({
-          error: "Status do contrato inválido.",
-        });
-      }
-
-      updatedData.status = body.status;
-    }
-
-    if (body.pageMargins !== undefined) {
-      if (!isValidPageMargins(body.pageMargins)) {
-        return res.status(400).json({
-          error: "As margens do contrato são inválidas.",
-        });
-      }
-
-      updatedData.pageMargins = body.pageMargins;
+      if (
+        templateId === "" ||
+        !Number.isInteger(parsedTemplateId) ||
+        parsedTemplateId <= 0
+      )
+        return res.status(400).json({ error: "Modelo inválido." });
     }
 
     if (
-      Object.keys(updatedData).length === 0 ||
-      (Object.keys(updatedData).length === 1 &&
-        updatedData.templateId !== undefined)
-    ) {
+      allowedUserIds !== undefined &&
+      (!Array.isArray(allowedUserIds) ||
+        !allowedUserIds.every(
+          (id: unknown) => Number.isInteger(id) && (id as number) > 0,
+        ))
+    )
+      return res.status(400).json({ error: "Lista de usuários inválida." });
+
+    if (sellerType === undefined || buyerType === undefined)
+      return res.status(400).json({
+        error: "Vendedor ou comprador inválidos.",
+      });
+
+    if (status === undefined)
+      return res.status(400).json({
+        error: "Status do contrato inválido.",
+      });
+
+    if (
+      pageMargins !== undefined &&
+      (pageMargins === null ||
+        typeof pageMargins !== "object" ||
+        Array.isArray(pageMargins) ||
+        !["top", "bottom", "left", "right"].every(
+          (key) =>
+            typeof (pageMargins as Record<string, unknown>)[key] === "number" &&
+            Number.isFinite((pageMargins as Record<string, number>)[key]) &&
+            (pageMargins as Record<string, number>)[key] >= 0,
+        ) ||
+        !Object.keys(pageMargins).every((key) =>
+          ["top", "bottom", "left", "right"].includes(key),
+        ))
+    )
+      return res.status(400).json({ error: "Margens são inválidas." });
+
+    if (
+      name === undefined &&
+      content === undefined &&
+      !hasDealId &&
+      sellerType === undefined &&
+      buyerType === undefined &&
+      status === undefined &&
+      pageMargins === undefined
+    )
       return res.status(400).json({
         error: "Nenhum campo válido para atualização.",
       });
-    }
+
+    const updatedData = {
+      ...(name !== undefined ? { name: name.trim() } : {}),
+      ...(content !== undefined ? { content } : {}),
+      ...(hasDealId ? { dealId: dealId === null ? null : Number(dealId) } : {}),
+      ...(hasTemplateId ? { templateId: Number(templateId) } : {}),
+      ...(sellerType !== undefined ? { sellerType } : {}),
+      ...(buyerType !== undefined ? { buyerType } : {}),
+      ...(status !== undefined ? { status } : {}),
+      ...(pageMargins !== undefined ? { pageMargins } : {}),
+      ...(allowedUserIds !== undefined ? { allowedUserIds } : {}),
+    };
 
     try {
       const updatedContract = await updateGeneratedContract(
@@ -338,15 +278,12 @@ router.put(
       );
 
       return res.status(200).json(updatedContract);
-    } catch (error) {
-      return handleError(res, error, "Erro ao atualizar o contrato.");
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ error: "Erro ao atualizar o contrato." });
     }
   },
 );
-
-// =====================================================
-// DELETE GENERATED CONTRACT
-// =====================================================
 
 router.delete(
   "/generatedContract/:id",
@@ -355,26 +292,20 @@ router.delete(
     const { user } = req as AuthenticatedRequest;
     const userId = user?.id;
 
-    if (!userId) {
-      return res.status(400).json({
-        error: "Usuário inválido.",
-      });
-    }
+    if (!userId) return res.status(400).json({ error: "Usuário inválido." });
 
     const id = Number(req.params.id);
 
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
-        error: "ID inválido.",
-      });
-    }
+    if (!Number.isInteger(id) || id <= 0)
+      return res.status(400).json({ error: "ID inválido." });
 
     try {
       const deletedContract = await deleteGeneratedContract(id, userId);
 
       return res.status(200).json(deletedContract);
-    } catch (error) {
-      return handleError(res, error, "Erro ao excluir o contrato.");
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ error: "Erro ao excluir o contrato." });
     }
   },
 );

@@ -2,106 +2,103 @@ import { prisma } from "../prisma-client";
 import { Prisma } from "@prisma/client";
 import { checkUserPermission } from "./rolePermissionRepository";
 
-export class ContractTemplateError extends Error {
-  constructor(
-    public statusCode: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ContractTemplateError";
-  }
-}
-
-type AddContractTemplateData = {
-  name: string;
-  content: Prisma.InputJsonValue;
-  pageMargins?: Prisma.InputJsonValue;
-};
-
-type UpdateContractTemplateData = {
-  name?: string;
-  content?: Prisma.InputJsonValue;
-  pageMargins?: Prisma.InputJsonValue;
-};
-
-// =====================================================
-// CREATE CONTRACT TEMPLATE
-// =====================================================
-
 export async function addContractTemplate(
-  data: AddContractTemplateData,
   userId: number,
+  data: Prisma.ContractTemplateCreateInput,
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { companyId: true },
   });
 
-  if (!user) {
-    throw new ContractTemplateError(404, "Usuário não encontrado.");
+  if (!user) throw new Error("Usuário não encontrado.");
+
+  const canCreate = await checkUserPermission(
+    userId,
+    "CONTRACT_TEMPLATE_CREATE",
+  );
+  if (!canCreate) throw new Error("Você não tem permissão para criar modelos.");
+
+  if (!data.name || data.name.trim().length === 0)
+    throw new Error("Informe o nome do contrato.");
+
+  if (
+    !data.content ||
+    typeof data.content !== "object" ||
+    Array.isArray(data.content)
+  )
+    throw new Error("O conteúdo do contrato é inválido.");
+
+  if (data.pageMargins !== undefined) {
+    const margins = data.pageMargins as Record<string, unknown>;
+
+    if (
+      !margins ||
+      typeof margins !== "object" ||
+      !["top", "bottom", "left", "right"].every(
+        (key) =>
+          typeof margins[key] === "number" &&
+          Number.isFinite(margins[key]) &&
+          (margins[key] as number) >= 0,
+      )
+    )
+      throw new Error("As margens do contrato são inválidas.");
   }
 
-  const canCreate = await checkUserPermission(userId, "CONTRACT_CREATE");
+  if (data.allowedUserIds !== undefined && !Array.isArray(data.allowedUserIds))
+    throw new Error("A lista de usuários permitidos é inválida.");
 
-  if (!canCreate) {
-    throw new ContractTemplateError(
-      403,
-      "Você não tem permissão para criar contratos.",
-    );
-  }
+  const allowedUserIds = data.allowedUserIds ?? [];
+  const uniqueIds = [...new Set(allowedUserIds)];
 
-  const createData: Prisma.ContractTemplateCreateInput = {
-    name: data.name.trim(),
-    content: data.content,
-
-    ...(data.pageMargins !== undefined
-      ? { pageMargins: data.pageMargins }
-      : {}),
-
-    company: {
-      connect: { id: user.companyId },
+  const users = await prisma.user.findMany({
+    where: {
+      id: { in: uniqueIds },
+      companyId: user.companyId,
     },
+    select: { id: true },
+  });
 
-    creator: {
-      connect: { id: userId },
-    },
-
-    updater: {
-      connect: { id: userId },
-    },
-  };
+  if (users.length !== uniqueIds.length)
+    throw new Error("Algum usuários não pertence à empresa.");
 
   return prisma.contractTemplate.create({
-    data: createData,
+    data: {
+      ...data,
+      name: data.name.trim(),
+      allowedUserIds: [...new Set([...uniqueIds, userId])],
+      company: {
+        connect: { id: user.companyId },
+      },
+      creator: {
+        connect: { id: userId },
+      },
+      updater: {
+        connect: { id: userId },
+      },
+    },
   });
 }
-
-// =====================================================
-// GET CONTRACT TEMPLATES
-// =====================================================
 
 export async function getContractTemplate(userId: number) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true },
+    select: { companyId: true, role: true },
   });
 
-  if (!user) {
-    throw new ContractTemplateError(404, "Usuário não encontrado.");
-  }
+  if (!user) throw new Error("Usuário não encontrado.");
 
-  const canRead = await checkUserPermission(userId, "CONTRACT_READ");
-
-  if (!canRead) {
-    throw new ContractTemplateError(
-      403,
-      "Você não tem permissão para visualizar contratos.",
-    );
-  }
+  const canRead = await checkUserPermission(userId, "CONTRACT_TEMPLATE_READ");
+  if (!canRead) throw new Error("Você não tem permissão para ler modelos.");
 
   return prisma.contractTemplate.findMany({
     where: {
       companyId: user.companyId,
+      ...(user.role !== "ADMIN" && {
+        allowedUserIds: {
+          has: userId,
+        },
+      }),
     },
     include: {
       creator: {
@@ -121,13 +118,9 @@ export async function getContractTemplate(userId: number) {
   });
 }
 
-// =====================================================
-// UPDATE CONTRACT TEMPLATE
-// =====================================================
-
 export async function updateContractTemplate(
   id: number,
-  data: UpdateContractTemplateData,
+  data: Prisma.ContractTemplateUncheckedUpdateInput,
   userId: number,
 ) {
   const user = await prisma.user.findUnique({
@@ -135,92 +128,132 @@ export async function updateContractTemplate(
     select: { companyId: true },
   });
 
-  if (!user) {
-    throw new ContractTemplateError(404, "Usuário não encontrado.");
-  }
+  if (!user) throw new Error("Usuário não encontrado.");
 
-  const canUpdate = await checkUserPermission(userId, "CONTRACT_UPDATE");
-
-  if (!canUpdate) {
-    throw new ContractTemplateError(
-      403,
-      "Você não tem permissão para editar contratos.",
-    );
-  }
+  const canUpdate = await checkUserPermission(
+    userId,
+    "CONTRACT_TEMPLATE_UPDATE",
+  );
+  if (!canUpdate)
+    throw new Error("Você não tem permissão para atualizar modelos.");
 
   const contract = await prisma.contractTemplate.findFirst({
     where: {
       id,
       companyId: user.companyId,
     },
-    select: {
-      id: true,
-    },
   });
 
-  if (!contract) {
-    throw new ContractTemplateError(404, "Modelo de contrato não encontrado.");
+  if (!contract) throw new Error("Modelo de contrato não encontrado.");
+
+  if (
+    data.name === undefined &&
+    data.content === undefined &&
+    data.pageMargins === undefined &&
+    data.allowedUserIds === undefined
+  )
+    throw new Error("Nenhum campo válido foi informado.");
+
+  if (
+    data.name !== undefined &&
+    (typeof data.name !== "string" || !data.name.trim())
+  )
+    throw new Error("Nome do contrato inválido.");
+
+  if (
+    data.content !== undefined &&
+    (data.content === null ||
+      typeof data.content !== "object" ||
+      Array.isArray(data.content))
+  )
+    throw new Error("O conteúdo do contrato é inválido.");
+
+  if (data.pageMargins !== undefined) {
+    const margins = data.pageMargins as Record<string, unknown>;
+
+    if (
+      !margins ||
+      typeof margins !== "object" ||
+      !["top", "bottom", "left", "right"].every(
+        (key) =>
+          typeof margins[key] === "number" &&
+          Number.isFinite(margins[key]) &&
+          (margins[key] as number) >= 0,
+      )
+    )
+      throw new Error("As margens do contrato são inválidas.");
+  }
+
+  let allowedUserIds = contract.allowedUserIds;
+
+  if (data.allowedUserIds !== undefined) {
+    const ids = data.allowedUserIds as number[];
+    const uniqueIds = [...new Set(ids)];
+
+    if (!uniqueIds.every((id) => Number.isInteger(id) && id > 0))
+      throw new Error("Um ou mais IDs de usuários são inválidos.");
+
+    const users = await prisma.user.findMany({
+      where: {
+        id: { in: uniqueIds },
+        companyId: user.companyId,
+      },
+      select: { id: true },
+    });
+
+    if (users.length !== uniqueIds.length)
+      throw new Error(
+        "Um ou mais usuários selecionados não pertencem à empresa.",
+      );
+
+    allowedUserIds = [...new Set([...uniqueIds, userId])];
   }
 
   const updateData: Prisma.ContractTemplateUpdateInput = {
-    ...(data.name !== undefined ? { name: data.name.trim() } : {}),
-
-    ...(data.content !== undefined ? { content: data.content } : {}),
-
-    ...(data.pageMargins !== undefined
-      ? { pageMargins: data.pageMargins }
+    ...(data.name !== undefined ? { name: String(data.name).trim() } : {}),
+    ...(data.content !== undefined
+      ? { content: data.content as Prisma.InputJsonValue }
       : {}),
-
+    ...(data.pageMargins !== undefined
+      ? { pageMargins: data.pageMargins as Prisma.InputJsonValue }
+      : {}),
+    ...(data.allowedUserIds !== undefined ? { allowedUserIds } : {}),
     updater: {
       connect: { id: userId },
     },
   };
 
-  if (
-    data.name === undefined &&
-    data.content === undefined &&
-    data.pageMargins === undefined
-  ) {
-    throw new ContractTemplateError(400, "Nenhum campo válido foi informado.");
-  }
-
   return prisma.contractTemplate.update({
-    where: {
-      id,
-    },
+    where: { id },
     data: updateData,
   });
 }
 
-// =====================================================
-// DELETE CONTRACT TEMPLATE
-// =====================================================
-
 export async function deleteContractTemplate(id: number, userId: number) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true },
+    select: { companyId: true, role: true },
   });
 
-  if (!user) {
-    throw new ContractTemplateError(404, "Usuário não encontrado.");
-  }
+  if (!user) throw new Error("Usuário não encontrado.");
 
-  const canDelete = await checkUserPermission(userId, "CONTRACT_DELETE");
-
-  if (!canDelete) {
-    throw new ContractTemplateError(
-      403,
-      "Você não tem permissão para excluir contratos.",
-    );
-  }
+  const canDelete = await checkUserPermission(
+    userId,
+    "CONTRACT_TEMPLATE_DELETE",
+  );
+  if (!canDelete)
+    throw new Error("Você não tem permissão para apagar modelos.");
 
   return prisma.$transaction(async (tx) => {
-    // 1. Busca o modelo e suas variáveis antes da exclusão
     const contract = await tx.contractTemplate.findFirst({
       where: {
         id,
         companyId: user.companyId,
+        ...(user.role !== "ADMIN" && {
+          allowedUserIds: {
+            has: userId,
+          },
+        }),
       },
       select: {
         id: true,
@@ -232,24 +265,16 @@ export async function deleteContractTemplate(id: number, userId: number) {
       },
     });
 
-    if (!contract) {
-      throw new ContractTemplateError(
-        404,
-        "Modelo de contrato não encontrado.",
-      );
-    }
+    if (!contract) throw new Error("Modelo de contrato não encontrado.");
 
-    // 2. Guarda os IDs das variáveis vinculadas
     const variableIds = contract.variables.map((variable) => variable.id);
 
-    // 3. Exclui o modelo
     const deletedContract = await tx.contractTemplate.delete({
       where: {
         id: contract.id,
       },
     });
 
-    // 4. Exclui somente as variáveis que ficaram órfãs
     if (variableIds.length > 0) {
       await tx.contractVariable.deleteMany({
         where: {
@@ -259,12 +284,10 @@ export async function deleteContractTemplate(id: number, userId: number) {
 
           companyId: user.companyId,
 
-          // Não pode estar em outro modelo
           templates: {
             none: {},
           },
 
-          // Não pode estar em nenhum contrato gerado
           generatedContracts: {
             none: {},
           },

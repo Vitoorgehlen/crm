@@ -20,7 +20,6 @@ import {
   conditionalProtectionKey,
 } from "@/utils/contract/contractVariables";
 import { ParagraphIndent } from "@/utils/contract/ParagraphIndent";
-import ParagraphRuler from "../Tools/contract/ParagraphRuler/page";
 import VerticalRuler from "../Tools/contract/VerticalRuler/page";
 import CustomSelect from "@/components/Tools/Select/CustomSelect";
 import WarningDeal from "@/components/Warning/DefaultWarning";
@@ -69,9 +68,18 @@ export default function ContractEditor(props: ContractProps) {
   const { contractId, contractName, contractContent, onBack, onDeleted } =
     props;
   const router = useRouter();
-  const { token, isLoading } = useAuth();
+  const { token, permissions, isLoading } = useAuth();
 
   const [name, setName] = useState(contractName ?? "");
+
+  const generatedStatus = props.mode === "generated" ? props.status : undefined;
+
+  const generatedSellerType =
+    props.mode === "generated" ? props.sellerType : undefined;
+
+  const generatedBuyerType =
+    props.mode === "generated" ? props.buyerType : undefined;
+
   const [status, setStatus] = useState<ContractStatus>(
     props.mode === "generated" ? props.status : "DRAFT",
   );
@@ -115,12 +123,34 @@ export default function ContractEditor(props: ContractProps) {
   const [isOpenCreateConditional, setIsOpenCreateConditional] = useState(false);
   const [verticalRulerTop, setVerticalRulerTop] = useState(0);
 
+  const [sharedWithUserIds, setSharedWithUserIds] = useState<number[]>(
+    props.allowedUserIds ?? [],
+  );
+  const [companyUsers, setCompanyUsers] = useState<
+    Array<{ id: number; name?: string; role: string }>
+  >([]);
+  const adminUser = companyUsers.find((user) => user.role === "ADMIN");
+
   const contextOptions = getContextOptions(sellerType, buyerType);
   const statusOptions = CONTRACT_STATUS_OPTIONS;
 
   const emptyPartyValues = createEmptyPartyValues();
 
   const [partyValues, setPartyValues] = useState<PartyValues>(emptyPartyValues);
+
+  const iCanSave =
+    contractId === null
+      ? props.mode === "generated"
+        ? permissions.includes("CONTRACT_CREATE")
+        : permissions.includes("CONTRACT_TEMPLATE_CREATE")
+      : props.mode === "generated"
+        ? permissions.includes("CONTRACT_UPDATE")
+        : permissions.includes("CONTRACT_TEMPLATE_UPDATE");
+
+  const iCanDelete =
+    props.mode === "generated"
+      ? permissions.includes("CONTRACT_DELETE")
+      : permissions.includes("CONTRACT_TEMPLATE_DELETE");
 
   const variableContextQuery = (() => {
     if (props.mode === "template") {
@@ -760,6 +790,16 @@ export default function ContractEditor(props: ContractProps) {
   ): Promise<boolean> {
     setSuccess("");
 
+    if (!iCanSave) {
+      setError(
+        contractId !== null
+          ? "Você não tem permissão de editar este contrato. Solicite acesso ao administrador da empresa."
+          : "Você não tem permissão para criar este contrato. Solicite acesso ao administrador da empresa.",
+      );
+
+      return false;
+    }
+
     if (!editor) {
       console.error("[SAVE] Editor indisponível.");
       return false;
@@ -788,6 +828,7 @@ export default function ContractEditor(props: ContractProps) {
               name: name.trim(),
               content,
               pageMargins,
+              allowedUserIds: sharedWithUserIds,
               ...(contractId === null ? { templateId: props.templateId } : {}),
               dealId: props.dealId,
               sellerType,
@@ -798,6 +839,7 @@ export default function ContractEditor(props: ContractProps) {
               name: name.trim(),
               content,
               pageMargins,
+              allowedUserIds: sharedWithUserIds,
             };
 
       const requestBody = JSON.stringify(payload);
@@ -824,14 +866,12 @@ export default function ContractEditor(props: ContractProps) {
 
       const data = await res.json();
 
-      if (!res.ok) {
-        throw new Error(data?.error || "Erro ao salvar contrato.");
-      }
+      if (!res.ok) throw new Error(data?.error || "Erro ao salvar contrato.");
+
       const savedId = data.id ?? contractId;
 
-      if (savedId === null) {
+      if (savedId === null)
         throw new Error("O servidor não retornou o ID do contrato.");
-      }
 
       savedContentRef.current = JSON.stringify(content);
 
@@ -844,8 +884,11 @@ export default function ContractEditor(props: ContractProps) {
               status,
               sellerType,
               buyerType,
+              allowedUserIds: [...sharedWithUserIds].sort((a, b) => a - b),
             }
-          : {}),
+          : {
+              allowedUserIds: [...sharedWithUserIds].sort((a, b) => a - b),
+            }),
       });
 
       setHasUnsavedChanges(false);
@@ -858,6 +901,7 @@ export default function ContractEditor(props: ContractProps) {
             name: data.name ?? payload.name,
             content: data.content ?? content,
             pageMargins: data.pageMargins ?? pageMargins,
+            allowedUserIds: data.allowedUserIds ?? sharedWithUserIds,
           });
         } else {
           await props.onSaved({
@@ -865,6 +909,7 @@ export default function ContractEditor(props: ContractProps) {
             name: data.name ?? payload.name,
             content: data.content ?? content,
             pageMargins: data.pageMargins ?? pageMargins,
+            allowedUserIds: data.allowedUserIds ?? sharedWithUserIds,
             creator: data.creator ?? null,
             updater: data.updater ?? null,
             createdAt: data.createdAt ?? new Date().toISOString(),
@@ -894,6 +939,14 @@ export default function ContractEditor(props: ContractProps) {
 
   async function handleDeleteContract(contractId: number) {
     if (!token) return;
+
+    if (!iCanDelete) {
+      setError(
+        "Você não tem permissão de apagar este contrato. Solicite acesso ao administrador da empresa.",
+      );
+
+      return false;
+    }
 
     try {
       const resource =
@@ -948,7 +1001,6 @@ export default function ContractEditor(props: ContractProps) {
 
   const editorWorkspaceRef = useRef<HTMLDivElement>(null);
 
-  const editorCanvasRef = useRef<HTMLDivElement>(null);
   const variablesRef = useRef<ContractVariableData[]>([]);
   const variablesPanelRef = useRef<HTMLDivElement>(null);
   const variablesButtonRef = useRef<HTMLButtonElement>(null);
@@ -985,13 +1037,12 @@ export default function ContractEditor(props: ContractProps) {
     JSON.stringify({
       name: (contractName ?? "").trim(),
       pageMargins: initialPageMargins,
-      ...(props.mode === "generated"
-        ? {
-            status: props.status,
-            sellerType: props.sellerType,
-            buyerType: props.buyerType,
-          }
-        : {}),
+      allowedUserIds: [...(props.allowedUserIds ?? [])].sort((a, b) => a - b),
+      ...(props.mode === "generated" && {
+        status: props.status,
+        sellerType: props.sellerType,
+        buyerType: props.buyerType,
+      }),
     }),
   );
 
@@ -1315,6 +1366,25 @@ export default function ContractEditor(props: ContractProps) {
   ]);
 
   useEffect(() => {
+    if (isLoading || !token) return;
+
+    async function loadUsers() {
+      try {
+        const res = await fetch(`${API}/users`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("Erro ao buscar usuários");
+        const data = await res.json();
+        setCompanyUsers(data || []);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    loadUsers();
+  }, [token, isLoading, API]);
+
+  useEffect(() => {
     if (!success) return;
 
     successRef.current?.scrollIntoView({
@@ -1353,14 +1423,13 @@ export default function ContractEditor(props: ContractProps) {
       const currentMetadata = JSON.stringify({
         name: name.trim(),
         pageMargins,
+        allowedUserIds: [...sharedWithUserIds].sort((a, b) => a - b),
 
-        ...(props.mode === "generated"
-          ? {
-              status,
-              sellerType,
-              buyerType,
-            }
-          : {}),
+        ...(props.mode === "generated" && {
+          status,
+          sellerType,
+          buyerType,
+        }),
       });
 
       const contentChanged = currentContent !== savedContentRef.current;
@@ -1377,7 +1446,16 @@ export default function ContractEditor(props: ContractProps) {
     return () => {
       editor.off("update", updateUnsavedChanges);
     };
-  }, [editor, name, status, sellerType, buyerType, pageMargins, props.mode]);
+  }, [
+    editor,
+    name,
+    status,
+    sellerType,
+    buyerType,
+    pageMargins,
+    sharedWithUserIds,
+    props.mode,
+  ]);
 
   useEffect(() => {
     const nextName = contractName ?? "";
@@ -1387,23 +1465,35 @@ export default function ContractEditor(props: ContractProps) {
       ...(props.pageMargins ?? {}),
     };
 
+    const nextAllowedUserIds = [...(props.allowedUserIds ?? [])];
+
     setName(nextName);
     setPageMargins(nextMargins);
+    setSharedWithUserIds(nextAllowedUserIds);
 
     pageMarginsRef.current = nextMargins;
 
     savedMetadataRef.current = JSON.stringify({
       name: nextName.trim(),
       pageMargins: nextMargins,
-      ...(props.mode === "generated"
-        ? {
-            status: props.status,
-            sellerType: props.sellerType,
-            buyerType: props.buyerType,
-          }
-        : {}),
+      allowedUserIds: [...nextAllowedUserIds].sort((a, b) => a - b),
+
+      ...(props.mode === "generated" && {
+        status: generatedStatus,
+        sellerType: generatedSellerType,
+        buyerType: generatedBuyerType,
+      }),
     });
-  }, [contractId, contractName, props.pageMargins]);
+  }, [
+    contractId,
+    contractName,
+    props.pageMargins,
+    props.mode,
+    props.allowedUserIds,
+    generatedStatus,
+    generatedSellerType,
+    generatedBuyerType,
+  ]);
 
   useEffect(() => {
     if (!editor) return;
@@ -1666,6 +1756,14 @@ export default function ContractEditor(props: ContractProps) {
     };
   }, [editor]);
 
+  useEffect(() => {
+    if (!adminUser) return;
+
+    setSharedWithUserIds((prev) =>
+      prev.includes(adminUser.id) ? prev : [...prev, adminUser.id],
+    );
+  }, [adminUser?.id]);
+
   if (isLoading || !token || !editor) return null;
 
   return (
@@ -1690,15 +1788,20 @@ export default function ContractEditor(props: ContractProps) {
                 Voltar às pastas
               </button>
 
-              {contractId !== null && (
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteWarning(true)}
-                >
-                  <FaTrashAlt />
-                  Apagar contrato
-                </button>
-              )}
+              {permissions.includes(
+                props.mode === "generated"
+                  ? "CONTRACT_DELETE"
+                  : "CONTRACT_TEMPLATE_DELETE",
+              ) &&
+                contractId !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteWarning(true)}
+                  >
+                    <FaTrashAlt />
+                    Apagar contrato
+                  </button>
+                )}
             </div>
 
             <input
@@ -1713,7 +1816,7 @@ export default function ContractEditor(props: ContractProps) {
               {error}
             </p>
 
-            <p ref={successRef} className={styles.saveSuccess} role="alert">
+            <p ref={successRef} className="success" role="alert">
               {success}
             </p>
 
@@ -1773,6 +1876,93 @@ export default function ContractEditor(props: ContractProps) {
                   }}
                 />
               </div>
+
+              <div className={styles.sharedUsersSection}>
+                <div className={styles.sharedUsersHeader}>
+                  <div>
+                    <h4>
+                      Quem pode{" "}
+                      {props.mode === "template"
+                        ? "utilizar este modelo?"
+                        : "ter acesso a esse contrato?"}
+                    </h4>
+
+                    {props.mode === "template" ? (
+                      <p>
+                        Selecione os usuários da empresa que vão poder usar esse
+                        modelo para criar contratos particulares.
+                      </p>
+                    ) : (
+                      <p>
+                        Selecione os usuários da empresa que poderão ver esse
+                        contrato.
+                      </p>
+                    )}
+                  </div>
+
+                  <span className={`glass ${styles.sharedUsersCount}`}>
+                    {sharedWithUserIds.length} de {companyUsers.length}{" "}
+                    selecionados
+                  </span>
+                </div>
+
+                {companyUsers.length > 0 ? (
+                  <div className={styles.sharedUsersList}>
+                    {companyUsers.map((user) => {
+                      const isAdmin = user.role === "ADMIN";
+                      const selected =
+                        isAdmin || sharedWithUserIds.includes(user.id);
+                      const userName =
+                        user.name?.trim() || `Usuário ${user.id}`;
+
+                      const initials = userName
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((part) => part[0])
+                        .join("")
+                        .toUpperCase();
+
+                      return (
+                        <label
+                          key={user.id}
+                          className={`glass ${styles.sharedUserOption} ${
+                            selected ? styles.sharedUserOptionSelected : ""
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            disabled={isAdmin}
+                            onChange={(e) => {
+                              if (isAdmin) return;
+
+                              setSharedWithUserIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, user.id]
+                                  : prev.filter((id) => id !== user.id),
+                              );
+                            }}
+                          />
+
+                          <span className={`glass ${styles.sharedUserAvatar}`}>
+                            {initials}
+                          </span>
+
+                          <span className={styles.sharedUserName}>
+                            {userName}
+                          </span>
+
+                          <span className={styles.sharedUserIndicator} />
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span className={styles.sharedUsersEmpty}>
+                    Nenhum usuário encontrado.
+                  </span>
+                )}
+              </div>
             </div>
 
             <div
@@ -1814,6 +2004,7 @@ export default function ContractEditor(props: ContractProps) {
           <div className={styles.word}>
             <ContractToolbar
               editor={editor}
+              iCanSave={iCanSave}
               variablesButtonRef={variablesButtonRef}
               toolbarState={toolbarState}
               pageWidth={PAGE_WIDTH}

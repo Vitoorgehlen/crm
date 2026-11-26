@@ -32,6 +32,7 @@ type ToolbarState = {
 
 interface ContractToolbarProps {
   editor: Editor;
+  iCanSave: boolean;
   variablesButtonRef: RefObject<HTMLButtonElement | null>;
   toolbarState: ToolbarState | null;
   pageWidth: number;
@@ -57,6 +58,7 @@ interface ContractToolbarProps {
 
 export default function ContractToolbar({
   editor,
+  iCanSave = false,
   variablesButtonRef,
   toolbarState,
   pageWidth,
@@ -268,11 +270,16 @@ export default function ContractToolbar({
           </button>
         </Tooltip>
 
-        <Tooltip label="Salvar">
+        <Tooltip
+          label={iCanSave ? "Salvar" : "Você não tem permissão de salvar"}
+        >
           <button
             type="button"
+            disabled={!iCanSave}
             onClick={onSave}
-            className={hasUnsavedChanges ? styles.unsaved : styles.saved}
+            className={
+              hasUnsavedChanges || !iCanSave ? styles.unsaved : styles.saved
+            }
           >
             <IoIosSave />
           </button>

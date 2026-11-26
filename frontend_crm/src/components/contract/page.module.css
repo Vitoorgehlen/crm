@@ -105,6 +105,177 @@
   color: var(--primaryColor);
 }
 
+.sharedUsersSection {
+  width: 100%;
+  box-sizing: border-box;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  margin-top: 10px;
+  padding: 20px 0;
+
+  border-top: 1px solid var(--textBase);
+}
+
+.sharedUsersHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.sharedUsersHeader h4 {
+  margin: 0;
+  color: var(--textBase);
+}
+
+.sharedUsersHeader p {
+  width: auto;
+  margin: 5px 0 0;
+  padding: 0;
+
+  color: var(--primaryText);
+}
+
+.sharedUsersCount {
+  flex-shrink: 0;
+
+  padding: 6px 10px;
+  border-radius: 20px;
+
+  color: var(--primaryText);
+  font-weight: 600;
+}
+
+.sharedUsersList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.sharedUserOption {
+  position: relative;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  min-width: 0;
+  padding: 12px;
+
+  cursor: pointer;
+}
+
+.sharedUserOption:hover {
+  border-color: var(--textBase);
+}
+
+.sharedUserOption input {
+  position: absolute;
+  width: 0px;
+  height: 0px;
+  opacity: 0;
+}
+
+.sharedUserOptionSelected {
+  border-color: var(--primaryColor);
+  background: var(--mainBg);
+}
+
+.sharedUserOptionSelected:hover {
+  background: var(--primaryColor);
+  border-color: var(--mainBg);
+}
+
+.sharedUserAvatar {
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 36px;
+
+  border-radius: 50%;
+
+  color: var(--textBase);
+  border-color: var(--textBase);
+
+  font-weight: 700;
+}
+
+.sharedUserOptionSelected .sharedUserAvatar {
+  background: var(--primaryColor);
+  color: #141519;
+}
+
+.sharedUserOptionSelected:hover .sharedUserAvatar {
+  background: var(--mainBg);
+  border-color: var(--mainBg);
+  color: var(--primaryColor);
+}
+
+.sharedUserName {
+  flex: 1;
+  min-width: 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  color: var(--textBase);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sharedUserOptionSelected:hover .sharedUserName {
+  color: var(--mainBg);
+}
+
+.sharedUserIndicator {
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 19px;
+  height: 19px;
+
+  border: 1px solid var(--textBase);
+  border-radius: 50%;
+
+  color: var(--mainBg);
+  font-size: 12px;
+
+  transition: all 0.2s ease;
+}
+
+.sharedUserOptionSelected .sharedUserIndicator {
+  border-color: var(--primaryColor);
+  background: var(--primaryColor);
+}
+
+.sharedUserOptionSelected:hover .sharedUserIndicator {
+  border-color: var(--mainBg);
+  background: var(--mainBg);
+  color: var(--primaryColor);
+}
+
+.sharedUserOptionSelected .sharedUserIndicator::after {
+  content: "✓";
+  font-weight: 700;
+}
+
+.sharedUsersEmpty {
+  color: var(--primaryText);
+  font-size: 12px;
+}
+
 .conditionalSection {
   width: 100%;
   display: flex;
@@ -133,13 +304,13 @@
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 2px;
 
   width: max-content;
   margin: 0 auto;
 
   padding-left: 30px;
   box-sizing: content-box;
+  background-color: red;
 }
 
 .verticalRulerColumn {
@@ -156,39 +327,6 @@
   width: 210mm;
   flex: 0 0 210mm;
   transform-origin: top left;
-}
-
-.verticalRulerColumn {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 5;
-  margin: 0;
-  transition: top 80ms ease-out;
-}
-
-.editorContainer {
-  width: 210mm;
-  min-width: 210mm;
-  max-width: none;
-  min-height: unset;
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-  background: whitesmoke;
-  border: none;
-  box-shadow: none;
-  overflow: visible;
-}
-
-.rulerPage {
-  width: 210mm;
-  margin: 0 auto 4px;
-  padding-left: 0;
-  box-sizing: border-box;
-
-  position: relative;
-  z-index: 10;
 }
 
 .editorContainer {
@@ -280,16 +418,6 @@
   padding: 0;
 }
 
-.saveSuccess {
-  color: var(--successColor);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-  margin: 0;
-  padding: 0 !important;
-  animation: fadeIn 0.2s ease;
-}
-
 .editor :global(.tiptap) {
   width: 100%;
   min-height: unset;
@@ -324,45 +452,68 @@
   font-weight: 400;
 }
 
-@media (max-width: 600px) {
-  .conditionalSection {
-    padding: 12px 5px;
-  }
+:global(.conditional-variable-enabled) {
+  display: inline;
+}
+
+.editor :global(.tiptap strong),
+.editor :global(.tiptap strong *) {
+  font-weight: 700 !important;
+}
+
+.editor :global(.conditional-variable-disabled) {
+  display: inline !important;
+
+  font-size: 0 !important;
+  line-height: 0 !important;
+
+  color: transparent !important;
+  letter-spacing: 0 !important;
+  word-spacing: 0 !important;
+
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+
+  text-decoration: none !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.editor :global(.conditional-variable-enabled) {
+  display: inline !important;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.editor :global(.conditional-variable-enabled):hover {
+  background-color: var(--primaryColor);
+  cursor: default;
+}
+
+.printDocument :global(.conditional-variable-disabled) {
+  display: none !important;
+}
+
+.printDocument :global(.conditional-variable-enabled) {
+  display: inline !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
+.printDocument {
+  display: none;
 }
 
 @media (max-width: 768px) {
   .contractInfo {
-    padding: 10px;
+    padding: 10px 30px;
   }
 
-  .personsInfos {
-    padding: 0;
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .personInfos {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .headerContent {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .title {
-    text-align: center;
-    padding: 10px 0;
-    margin: 0;
-  }
-}
-
-@media screen and (max-width: 850px) {
   .main {
-    padding-left: 0;
-    padding-right: 0;
+    padding: 0;
   }
 
   .word {
@@ -380,10 +531,6 @@
     display: flex;
     flex-direction: column;
   }
-}
-
-.printDocument {
-  display: none;
 }
 
 @page {
@@ -453,73 +600,4 @@
   .printDocument h3 {
     break-after: avoid;
   }
-}
-
-:global(.conditional-variable-enabled) {
-  display: inline;
-}
-
-.editor :global(.tiptap strong),
-.editor :global(.tiptap strong *) {
-  font-weight: 700 !important;
-}
-
-.editor :global(.conditional-variable-disabled) {
-  display: inline !important;
-
-  font-size: 0 !important;
-  line-height: 0 !important;
-
-  color: transparent !important;
-  letter-spacing: 0 !important;
-  word-spacing: 0 !important;
-
-  background: transparent !important;
-  border: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-
-  text-decoration: none !important;
-  text-shadow: none !important;
-}
-
-/* Também esconde visualmente os elementos internos,
-   incluindo os nós contractVariable e seus estilos */
-.editor :global(.conditional-variable-disabled) * {
-  font-size: 0 !important;
-  line-height: 0 !important;
-
-  color: transparent !important;
-
-  background: transparent !important;
-  border: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-
-  text-decoration: none !important;
-  text-shadow: none !important;
-
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-/* Condicional ativada: visível normalmente */
-.editor :global(.conditional-variable-enabled) {
-  display: inline !important;
-  font-size: inherit;
-  font-weight: inherit;
-}
-.editor :global(.conditional-variable-enabled):hover {
-  background-color: var(--primaryColor);
-  cursor: default;
-}
-
-/* Na impressão, elimina completamente o conteúdo desativado */
-.printDocument :global(.conditional-variable-disabled) {
-  display: none !important;
-}
-.printDocument :global(.conditional-variable-enabled) {
-  display: inline !important;
-  font-size: inherit !important;
-  line-height: inherit !important;
 }

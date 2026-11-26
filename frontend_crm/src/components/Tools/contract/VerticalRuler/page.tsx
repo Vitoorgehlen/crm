@@ -25,7 +25,9 @@ const MIN_MARGIN_BOTTOM = 50;
 const MAX_MARGIN_BOTTOM = 250;
 
 const A4_HEIGHT_CM = 29.7;
-const TICKS_PER_CM = 5;
+const TICKS_PER_CM = 4;
+
+const TOTAL_TICKS = Math.floor(A4_HEIGHT_CM * TICKS_PER_CM);
 
 export default function VerticalRuler({
   height,
@@ -44,11 +46,24 @@ export default function VerticalRuler({
 
     const ruler = rulerRef.current;
 
-    if (!ruler) return;
+    if (!ruler || !height) return;
 
     const rect = ruler.getBoundingClientRect();
 
     if (!rect.height) return;
+
+    const tickSize = height / (A4_HEIGHT_CM * TICKS_PER_CM);
+
+    function snapToTick(value: number, min: number, max: number) {
+      const minTick = Math.ceil(min / tickSize);
+      const maxTick = Math.floor(max / tickSize);
+
+      const selectedTick = Math.round(value / tickSize);
+
+      const finalTick = Math.max(minTick, Math.min(selectedTick, maxTick));
+
+      return finalTick * tickSize;
+    }
 
     function handleMove(moveEvent: PointerEvent) {
       const position = Math.max(
@@ -68,7 +83,7 @@ export default function VerticalRuler({
         const minTop = Math.min(MIN_MARGIN_TOP, maxTop);
 
         onChange({
-          top: Math.round(Math.max(minTop, Math.min(position, maxTop))),
+          top: snapToTick(position, minTop, maxTop),
         });
       }
 
@@ -81,9 +96,7 @@ export default function VerticalRuler({
         const minBottom = Math.min(MIN_MARGIN_BOTTOM, maxBottom);
 
         onChange({
-          bottom: Math.round(
-            Math.max(minBottom, Math.min(height - position, maxBottom)),
-          ),
+          bottom: snapToTick(height - position, minBottom, maxBottom),
         });
       }
     }
@@ -99,16 +112,16 @@ export default function VerticalRuler({
     window.addEventListener("pointercancel", handleUp);
   }
 
-  const ticks = Array.from(
-    {
-      length: Math.floor(A4_HEIGHT_CM * TICKS_PER_CM) + 1,
-    },
-    (_, index) => index / TICKS_PER_CM,
-  );
+  const ticks = Array.from({ length: TOTAL_TICKS + 1 }, (_, index) => ({
+    value: index / TICKS_PER_CM,
+    index,
+  }));
 
-  if (ticks[ticks.length - 1] < A4_HEIGHT_CM) {
-    ticks.push(A4_HEIGHT_CM);
-  }
+  // Adiciona o último traço da página (29,7 cm).
+  ticks.push({
+    value: A4_HEIGHT_CM,
+    index: -1,
+  });
 
   return (
     <div
@@ -116,19 +129,28 @@ export default function VerticalRuler({
       className={styles.verticalRuler}
       style={{ height: `${height}px` }}
     >
-      {ticks.map((tick) => {
-        const isMajor = Number.isInteger(tick);
+      {ticks.map(({ value, index }) => {
+        const isMajor = index !== -1 && index % TICKS_PER_CM === 0;
+
+        const isHalf =
+          index !== -1 && index % (TICKS_PER_CM / 2) === 0 && !isMajor;
+
+        const tickClass = isMajor
+          ? styles.verticalTickMajor
+          : isHalf
+            ? styles.verticalTickHalf
+            : styles.verticalTick;
 
         return (
           <span
-            key={tick}
-            className={isMajor ? styles.verticalTickMajor : styles.verticalTick}
+            key={value}
+            className={tickClass}
             style={{
-              top: `${(tick / A4_HEIGHT_CM) * 100}%`,
+              top: `${(value / A4_HEIGHT_CM) * 100}%`,
             }}
           >
             {isMajor && (
-              <small className={styles.verticalTickLabel}>{tick}</small>
+              <small className={styles.verticalTickLabel}>{value}</small>
             )}
           </span>
         );

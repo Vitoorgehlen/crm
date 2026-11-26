@@ -1,49 +1,16 @@
 import { prisma } from "../prisma-client";
 import { Prisma } from "@prisma/client";
-import type {
-  ContractPersonType,
-  GeneratedContractStatus,
-} from "@prisma/client";
 import { checkUserPermission } from "./rolePermissionRepository";
 
-export class GeneratedContractError extends Error {
-  constructor(
-    public statusCode: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "GeneratedContractError";
-  }
-}
-
-export type AddGeneratedContractData = {
-  templateId: number;
-  dealId?: number | null;
-  name: string;
-  content: Prisma.InputJsonValue;
-  pageMargins?: Prisma.InputJsonValue;
-  sellerType?: ContractPersonType;
-  buyerType?: ContractPersonType;
-  status?: GeneratedContractStatus;
-};
-
-export type UpdateGeneratedContractData = {
-  templateId?: number | null;
-  dealId?: number | null;
-  name?: string;
-  content?: Prisma.InputJsonValue;
-  pageMargins?: Prisma.InputJsonValue;
-  sellerType?: ContractPersonType;
-  buyerType?: ContractPersonType;
-  status?: GeneratedContractStatus;
-};
-
-// =====================================================
-// CREATE GENERATED CONTRACT
-// =====================================================
-
 export async function addGeneratedContract(
-  data: AddGeneratedContractData,
+  data: Omit<
+    Prisma.GeneratedContractCreateInput,
+    "company" | "deal" | "template" | "creator" | "updater"
+  > & {
+    templateId: number;
+    dealId?: number | null;
+    allowedUserIds?: number[];
+  },
   userId: number,
 ) {
   const user = await prisma.user.findUnique({
@@ -51,33 +18,26 @@ export async function addGeneratedContract(
     select: { companyId: true },
   });
 
-  if (!user) {
-    throw new GeneratedContractError(404, "Usuário não encontrado.");
-  }
+  if (!user) throw new Error("Usuário não encontrado.");
 
   const canCreate = await checkUserPermission(userId, "CONTRACT_CREATE");
+  if (!canCreate)
+    throw new Error("Você não tem permissão para criar contratos.");
 
-  if (!canCreate) {
-    throw new GeneratedContractError(
-      403,
-      "Você não tem permissão para criar contratos.",
-    );
-  }
+  if (!Number.isInteger(data.templateId) || data.templateId <= 0)
+    throw new Error("Selecione um modelo válido.");
 
-  if (typeof data.name !== "string" || !data.name.trim()) {
-    throw new GeneratedContractError(400, "Informe o nome do contrato.");
-  }
+  if (typeof data.name !== "string" || !data.name.trim())
+    throw new Error("Informe o nome do contrato.");
 
   if (
     !data.content ||
     typeof data.content !== "object" ||
     Array.isArray(data.content)
-  ) {
-    throw new GeneratedContractError(400, "O conteúdo do contrato é inválido.");
-  }
+  )
+    throw new Error("O conteúdo do contrato é inválido.");
 
   return prisma.$transaction(async (tx) => {
-    // 1. Busca o modelo e suas variáveis
     const template = await tx.contractTemplate.findFirst({
       where: {
         id: data.templateId,
@@ -87,46 +47,53 @@ export async function addGeneratedContract(
         id: true,
         pageMargins: true,
         variables: {
-          select: {
-            id: true,
-          },
+          select: { id: true },
         },
       },
     });
 
-    if (!template) {
-      throw new GeneratedContractError(
-        404,
-        "Modelo de contrato não encontrado.",
-      );
-    }
+    if (!template) throw new Error("Modelo de contrato não encontrado.");
 
-    // 2. Valida o negócio, caso exista
     if (data.dealId != null) {
       const deal = await tx.deal.findFirst({
         where: {
           id: data.dealId,
           companyId: user.companyId,
         },
-        select: {
-          id: true,
-        },
+        select: { id: true },
       });
 
-      if (!deal) {
-        throw new GeneratedContractError(404, "Negócio não encontrado.");
-      }
+      if (!deal) throw new Error("Negócio não encontrado.");
     }
 
-    // 3. Define o status inicial
     const status = data.status ?? "DRAFT";
     const now = new Date();
 
-    // 4. Cria o contrato e herda somente as variáveis do modelo
+    if (
+      data.allowedUserIds !== undefined &&
+      !Array.isArray(data.allowedUserIds)
+    )
+      throw new Error("A lista de usuários permitidos é inválida.");
+
+    const allowedUserIds = data.allowedUserIds ?? [];
+    const uniqueIds = [...new Set(allowedUserIds)];
+
+    const users = await prisma.user.findMany({
+      where: {
+        id: { in: uniqueIds },
+        companyId: user.companyId,
+      },
+      select: { id: true },
+    });
+
+    if (users.length !== uniqueIds.length)
+      throw new Error("Algum usuários não pertence à empresa.");
+
     const generated = await tx.generatedContract.create({
       data: {
         name: data.name.trim(),
         content: data.content,
+        allowedUserIds: [...new Set([...uniqueIds, userId])],
 
         ...(data.pageMargins !== undefined
           ? { pageMargins: data.pageMargins }
@@ -144,29 +111,17 @@ export async function addGeneratedContract(
 
         signedAt: status === "SIGNED" ? now : null,
 
-        company: {
-          connect: { id: user.companyId },
-        },
+        company: { connect: { id: user.companyId } },
 
-        template: {
-          connect: { id: template.id },
-        },
+        template: { connect: { id: template.id } },
 
         ...(data.dealId != null
-          ? {
-              deal: {
-                connect: { id: data.dealId },
-              },
-            }
+          ? { deal: { connect: { id: data.dealId } } }
           : {}),
 
-        creator: {
-          connect: { id: userId },
-        },
+        creator: { connect: { id: userId } },
 
-        updater: {
-          connect: { id: userId },
-        },
+        updater: { connect: { id: userId } },
 
         variables: {
           connect: template.variables.map((variable) => ({
@@ -176,12 +131,8 @@ export async function addGeneratedContract(
       },
 
       include: {
-        creator: {
-          select: { name: true },
-        },
-        updater: {
-          select: { name: true },
-        },
+        creator: { select: { name: true } },
+        updater: { select: { name: true } },
         variables: true,
       },
     });
@@ -190,32 +141,25 @@ export async function addGeneratedContract(
   });
 }
 
-// =====================================================
-// GET GENERATED CONTRACTS
-// =====================================================
-
 export async function getGeneratedContract(userId: number) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true },
+    select: { companyId: true, role: true },
   });
 
-  if (!user) {
-    throw new GeneratedContractError(404, "Usuário não encontrado.");
-  }
+  if (!user) throw new Error("Usuário não encontrado.");
 
   const canRead = await checkUserPermission(userId, "CONTRACT_READ");
-
-  if (!canRead) {
-    throw new GeneratedContractError(
-      403,
-      "Você não tem permissão para visualizar contratos.",
-    );
-  }
+  if (!canRead) throw new Error("Você não tem permissão para ler contratos.");
 
   return prisma.generatedContract.findMany({
     where: {
       companyId: user.companyId,
+      ...(user.role !== "ADMIN" && {
+        allowedUserIds: {
+          has: userId,
+        },
+      }),
     },
 
     include: {
@@ -242,90 +186,74 @@ export async function getGeneratedContract(userId: number) {
   });
 }
 
-// =====================================================
-// UPDATE GENERATED CONTRACT
-// =====================================================
-
 export async function updateGeneratedContract(
   id: number,
-  data: UpdateGeneratedContractData,
+  data: Omit<
+    Prisma.GeneratedContractUpdateInput,
+    "id" | "company" | "creator" | "updater" | "template" | "deal"
+  > & {
+    templateId?: number;
+    dealId?: number | null;
+    allowedUserIds?: number[];
+  },
   userId: number,
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true },
+    select: { companyId: true, role: true },
   });
 
-  if (!user) {
-    throw new GeneratedContractError(404, "Usuário não encontrado.");
-  }
+  if (!user) throw new Error("Usuário não encontrado.");
 
   const canUpdate = await checkUserPermission(userId, "CONTRACT_UPDATE");
-
-  if (!canUpdate) {
-    throw new GeneratedContractError(
-      403,
-      "Você não tem permissão para editar contratos.",
-    );
-  }
+  if (!canUpdate) throw new Error("Você não pode para atualizar contratos.");
 
   return prisma.$transaction(async (tx) => {
-    // 1. Busca o contrato pertencente à empresa
     const contract = await tx.generatedContract.findFirst({
       where: {
         id,
         companyId: user.companyId,
+        ...(user.role !== "ADMIN" && {
+          allowedUserIds: {
+            has: userId,
+          },
+        }),
       },
       select: {
         id: true,
         companyId: true,
         templateId: true,
+        allowedUserIds: true,
         finalizedAt: true,
         signedAt: true,
         status: true,
       },
     });
 
-    if (!contract) {
-      throw new GeneratedContractError(404, "Contrato não encontrado.");
-    }
+    if (!contract) throw new Error("Contrato não encontrado.");
 
-    // 2. Impede a troca do modelo de origem
     if (
       data.templateId !== undefined &&
       data.templateId !== contract.templateId
-    ) {
-      throw new GeneratedContractError(
-        400,
+    )
+      throw new Error(
         "Não é permitido alterar o modelo de origem do contrato.",
       );
-    }
 
-    // 3. Valida nome, quando informado
     if (
       data.name !== undefined &&
       (typeof data.name !== "string" || !data.name.trim())
-    ) {
-      throw new GeneratedContractError(
-        400,
-        "Informe um nome válido para o contrato.",
-      );
-    }
+    )
+      throw new Error("Informe um nome válido para o contrato.");
 
-    // 4. Valida conteúdo, quando informado
     if (
       data.content !== undefined &&
       (!data.content ||
         typeof data.content !== "object" ||
         Array.isArray(data.content))
-    ) {
-      throw new GeneratedContractError(
-        400,
-        "O conteúdo do contrato é inválido.",
-      );
-    }
+    )
+      throw new Error("O conteúdo do contrato é inválido.");
 
-    // 5. Valida o negócio, caso tenha sido informado
     if (data.dealId !== undefined && data.dealId !== null) {
       const deal = await tx.deal.findFirst({
         where: {
@@ -337,12 +265,9 @@ export async function updateGeneratedContract(
         },
       });
 
-      if (!deal) {
-        throw new GeneratedContractError(404, "Negócio não encontrado.");
-      }
+      if (!deal) throw new Error("Negócio não encontrado.");
     }
 
-    // 6. Preserva as datas conforme o status
     const nextStatus = data.status ?? contract.status;
     const now = new Date();
 
@@ -354,11 +279,37 @@ export async function updateGeneratedContract(
     const signedAt =
       nextStatus === "SIGNED" ? (contract.signedAt ?? now) : null;
 
-    // 7. Monta somente os campos permitidos
+    let allowedUserIds = contract.allowedUserIds;
+
+    if (data.allowedUserIds !== undefined) {
+      const ids = data.allowedUserIds as number[];
+      const uniqueIds = [...new Set(ids)];
+
+      if (!uniqueIds.every((id) => Number.isInteger(id) && id > 0))
+        throw new Error("Um ou mais IDs de usuários são inválidos.");
+
+      const users = await prisma.user.findMany({
+        where: {
+          id: { in: uniqueIds },
+          companyId: user.companyId,
+        },
+        select: { id: true },
+      });
+
+      if (users.length !== uniqueIds.length)
+        throw new Error(
+          "Um ou mais usuários selecionados não pertencem à empresa.",
+        );
+
+      allowedUserIds = [...new Set([...uniqueIds, userId])];
+    }
+
     const updateData: Prisma.GeneratedContractUpdateInput = {
       ...(data.name !== undefined ? { name: data.name.trim() } : {}),
 
       ...(data.content !== undefined ? { content: data.content } : {}),
+
+      ...(data.allowedUserIds !== undefined ? { allowedUserIds } : {}),
 
       ...(data.pageMargins !== undefined
         ? { pageMargins: data.pageMargins }
@@ -384,7 +335,6 @@ export async function updateGeneratedContract(
       },
     };
 
-    // 8. Atualiza o contrato sem alterar suas variáveis
     return tx.generatedContract.update({
       where: {
         id: contract.id,
@@ -410,35 +360,27 @@ export async function updateGeneratedContract(
   });
 }
 
-// =====================================================
-// DELETE GENERATED CONTRACT
-// =====================================================
-
 export async function deleteGeneratedContract(id: number, userId: number) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true },
+    select: { companyId: true, role: true },
   });
 
-  if (!user) {
-    throw new GeneratedContractError(404, "Usuário não encontrado.");
-  }
+  if (!user) throw new Error("Usuário não encontrado.");
 
   const canDelete = await checkUserPermission(userId, "CONTRACT_DELETE");
-
-  if (!canDelete) {
-    throw new GeneratedContractError(
-      403,
-      "Você não tem permissão para excluir contratos.",
-    );
-  }
+  if (!canDelete) throw new Error("Você pode apagar contratos.");
 
   return prisma.$transaction(async (tx) => {
-    // 1. Busca o contrato e suas variáveis
     const contract = await tx.generatedContract.findFirst({
       where: {
         id,
         companyId: user.companyId,
+        ...(user.role !== "ADMIN" && {
+          allowedUserIds: {
+            has: userId,
+          },
+        }),
       },
       select: {
         id: true,
@@ -450,21 +392,16 @@ export async function deleteGeneratedContract(id: number, userId: number) {
       },
     });
 
-    if (!contract) {
-      throw new GeneratedContractError(404, "Contrato não encontrado.");
-    }
+    if (!contract) throw new Error("Contrato não encontrado.");
 
-    // 2. Guarda os IDs antes da exclusão
     const variableIds = contract.variables.map((variable) => variable.id);
 
-    // 3. Exclui o contrato e seus relacionamentos N:N
     const deletedContract = await tx.generatedContract.delete({
       where: {
         id: contract.id,
       },
     });
 
-    // 4. Remove somente as variáveis que não são mais utilizadas
     if (variableIds.length > 0) {
       await tx.contractVariable.deleteMany({
         where: {

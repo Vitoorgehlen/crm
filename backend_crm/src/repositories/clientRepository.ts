@@ -202,9 +202,6 @@ export async function getMyClients(
     const data = await prisma.client.findMany({
       where: { id: clientId },
       include: {
-        //! NÃO LEMBRO POR QUE TINHA O EMAIL E TIREI, TOMARA QUE NÃO QUEBRE
-        // creator: { select: { name: true, email: true } },
-        // updater: { select: { name: true, email: true } },
         creator: { select: { name: true } },
         updater: { select: { name: true } },
         ...(showDeals && {
@@ -326,9 +323,6 @@ export async function getTeamClients(
       const data = await prisma.client.findMany({
         where: { id: clientId },
         include: {
-          //! NÃO LEMBRO POR QUE TINHA O EMAIL E TIREI, TOMARA QUE NÃO QUEBRE
-          // creator: { select: { name: true, email: true } },
-          // updater: { select: { name: true, email: true } },
           creator: { select: { name: true } },
           updater: { select: { name: true } },
           ...(showDeals && {
@@ -384,9 +378,6 @@ export async function getTeamClients(
       take: limit,
       orderBy: [{ isPriority: "desc" }, { createdAt: "desc" }],
       include: {
-        //! NÃO LEMBRO POR QUE TINHA O EMAIL E TIREI, TOMARA QUE NÃO QUEBRE
-        // creator: { select: { name: true, email: true } },
-        // updater: { select: { name: true, email: true } },
         creator: { select: { name: true } },
         updater: { select: { name: true } },
         ...(showDeals && {

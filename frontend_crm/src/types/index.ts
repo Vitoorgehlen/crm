@@ -371,6 +371,16 @@ export enum PermissionEnum {
   EXPENSE_READ = "EXPENSE_READ",
   EXPENSE_UPDATE = "EXPENSE_UPDATE",
   EXPENSE_DELETE = "EXPENSE_DELETE",
+
+  CONTRACT_CREATE = "CONTRACT_CREATE",
+  CONTRACT_READ = "CONTRACT_READ",
+  CONTRACT_UPDATE = "CONTRACT_UPDATE",
+  CONTRACT_DELETE = "CONTRACT_DELETE",
+
+  CONTRACT_TEMPLATE_CREATE = "CONTRACT_TEMPLATE_CREATE",
+  CONTRACT_TEMPLATE_READ = "CONTRACT_TEMPLATE_READ",
+  CONTRACT_TEMPLATE_UPDATE = "CONTRACT_TEMPLATE_UPDATE",
+  CONTRACT_TEMPLATE_DELETE = "CONTRACT_TEMPLATE_DELETE",
 }
 
 export const RolePermissions: Record<string, PermissionEnum[]> = {
@@ -488,10 +498,20 @@ export const PermissionLabels: Record<string, string> = {
   ALL_DEAL_CLOSE: "Fechar negociação da equipe",
   ALL_DEAL_CLOSE_DELETE: "Excluir comissão da equipe",
 
-  EXPENSE_CREATE: "Criar despesa",
-  EXPENSE_READ: "Ver despesa",
-  EXPENSE_UPDATE: "Editar despesa",
-  EXPENSE_DELETE: "Excluir despesa",
+  EXPENSE_CREATE: "Criar despesas",
+  EXPENSE_READ: "Ver despesas",
+  EXPENSE_UPDATE: "Editar despesas",
+  EXPENSE_DELETE: "Excluir despesas",
+
+  CONTRACT_CREATE: "Criar contratos particulares",
+  CONTRACT_READ: "Ver contratos particulares",
+  CONTRACT_UPDATE: "Editar contratos particulares",
+  CONTRACT_DELETE: "Excluir contratos particulares",
+
+  CONTRACT_TEMPLATE_CREATE: "Criar modelos de contrato",
+  CONTRACT_TEMPLATE_READ: "Ler modelos de contrato",
+  CONTRACT_TEMPLATE_UPDATE: "Editar modelos de contrato",
+  CONTRACT_TEMPLATE_DELETE: "Excluir modelos de contrato",
 };
 
 export type DealShare = {
@@ -861,6 +881,7 @@ export type SavedContract = {
   name: string;
   content: JSONContent;
   pageMargins?: PageMargins | null;
+  allowedUserIds?: number[];
   creator: { name: string } | null;
   updater: { name: string } | null;
   createdAt: string;
@@ -915,6 +936,8 @@ export type ContractProps =
   | (ContractBaseProps & {
       mode: "template";
 
+      allowedUserIds?: number[];
+
       createdBy: string;
       updatedBy: string;
       createdAt: string;
@@ -925,6 +948,7 @@ export type ContractProps =
   | (ContractBaseProps & {
       mode: "generated";
       templateId: number;
+      allowedUserIds?: number[];
       dealId: number | null;
       sellerType: PersonType;
       buyerType: PersonType;

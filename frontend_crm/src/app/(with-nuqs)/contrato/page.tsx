@@ -27,7 +27,7 @@ function upsertContract<T extends { id: number }>(prev: T[], saved: T): T[] {
 
 export default function Contrato() {
   const router = useRouter();
-  const { token, isLoading } = useAuth();
+  const { token, permissions, isLoading } = useAuth();
 
   const [contractsDefault, setContractsDefault] = useState<SavedContract[]>([]);
   const [generated, setGenerated] = useState<GeneratedContractResponse[]>([]);
@@ -241,31 +241,34 @@ export default function Contrato() {
               <h4>Modelos</h4>
 
               <div className={styles.folders}>
-                <Tooltip label="Criar um contrato modelo">
-                  <button
-                    className={`glass ${styles.addContract}`}
-                    type="button"
-                    onClick={openNewTemplate}
-                  >
-                    <FiFolderPlus className={styles.icon} />
-                    Novo modelo
-                  </button>
-                </Tooltip>
-
-                {contractsDefault.map((contract) => (
-                  <Tooltip key={contract.id} label={contract.name}>
+                {permissions.includes("CONTRACT_TEMPLATE_CREATE") && (
+                  <Tooltip label="Criar um contrato modelo">
                     <button
+                      className={`glass ${styles.addContract}`}
                       type="button"
-                      className="glass"
-                      onClick={() => openTemplate(contract)}
+                      onClick={openNewTemplate}
                     >
-                      <FiFolder className={styles.icon} />
-                      {contract.name.length > 45
-                        ? `${contract.name.slice(0, 45)}...`
-                        : contract.name}
+                      <FiFolderPlus className={styles.icon} />
+                      Novo modelo
                     </button>
                   </Tooltip>
-                ))}
+                )}
+
+                {permissions.includes("CONTRACT_TEMPLATE_READ") &&
+                  contractsDefault.map((contract) => (
+                    <Tooltip key={contract.id} label={contract.name}>
+                      <button
+                        type="button"
+                        className="glass"
+                        onClick={() => openTemplate(contract)}
+                      >
+                        <FiFolder className={styles.icon} />
+                        {contract.name.length > 45
+                          ? `${contract.name.slice(0, 45)}...`
+                          : contract.name}
+                      </button>
+                    </Tooltip>
+                  ))}
               </div>
             </div>
 
@@ -288,49 +291,55 @@ export default function Contrato() {
                       Voltar
                     </button>
 
-                    {contractsDefault.map((contract) => (
-                      <Tooltip key={contract.id} label={contract.name}>
-                        <button
-                          key={contract.id}
-                          type="button"
-                          className="glass"
-                          onClick={() => createGeneratedFromTemplate(contract)}
-                        >
-                          <FiFolder className={styles.icon} />
-                          {contract.name.length > 45
-                            ? `${contract.name.slice(0, 45)}...`
-                            : contract.name}
-                        </button>
-                      </Tooltip>
-                    ))}
+                    {permissions.includes("CONTRACT_CREATE") &&
+                      contractsDefault.map((contract) => (
+                        <Tooltip key={contract.id} label={contract.name}>
+                          <button
+                            key={contract.id}
+                            type="button"
+                            className="glass"
+                            onClick={() =>
+                              createGeneratedFromTemplate(contract)
+                            }
+                          >
+                            <FiFolder className={styles.icon} />
+                            {contract.name.length > 45
+                              ? `${contract.name.slice(0, 45)}...`
+                              : contract.name}
+                          </button>
+                        </Tooltip>
+                      ))}
                   </div>
                 ) : (
                   <div className={styles.folders}>
-                    <Tooltip label="Criar um contrato a partir de modelo">
-                      <button
-                        type="button"
-                        className={`glass ${styles.addContract}`}
-                        onClick={openTemplateSelection}
-                      >
-                        <FiFolderPlus className={styles.icon} />
-                        Novo contrato
-                      </button>
-                    </Tooltip>
-
-                    {generated.map((contract) => (
-                      <Tooltip key={contract.id} label={contract.name}>
+                    {permissions.includes("CONTRACT_CREATE") && (
+                      <Tooltip label="Criar um contrato a partir de modelo">
                         <button
                           type="button"
-                          className="glass"
-                          onClick={() => openGeneratedContract(contract)}
+                          className={`glass ${styles.addContract}`}
+                          onClick={openTemplateSelection}
                         >
-                          <FiFolder className={styles.icon} />
-                          {contract.name.length > 45
-                            ? `${contract.name.slice(0, 45)}...`
-                            : contract.name}
+                          <FiFolderPlus className={styles.icon} />
+                          Novo contrato
                         </button>
                       </Tooltip>
-                    ))}
+                    )}
+
+                    {permissions.includes("CONTRACT_READ") &&
+                      generated.map((contract) => (
+                        <Tooltip key={contract.id} label={contract.name}>
+                          <button
+                            type="button"
+                            className="glass"
+                            onClick={() => openGeneratedContract(contract)}
+                          >
+                            <FiFolder className={styles.icon} />
+                            {contract.name.length > 45
+                              ? `${contract.name.slice(0, 45)}...`
+                              : contract.name}
+                          </button>
+                        </Tooltip>
+                      ))}
                   </div>
                 )}
               </div>
@@ -344,6 +353,7 @@ export default function Contrato() {
             contractId={activeTemplateEditor.contract?.id ?? null}
             contractName={activeTemplateEditor.contract?.name ?? null}
             contractContent={activeTemplateEditor.contract?.content ?? null}
+            allowedUserIds={activeTemplateEditor.contract?.allowedUserIds ?? []}
             pageMargins={activeTemplateEditor.contract?.pageMargins ?? null}
             createdBy={
               activeTemplateEditor.contract?.creator?.name ?? "Não informado"
@@ -368,6 +378,7 @@ export default function Contrato() {
             contractContent={
               generatedContract?.content ?? generatedTemplate?.content ?? null
             }
+            allowedUserIds={generatedContract?.allowedUserIds ?? []}
             pageMargins={
               generatedContract?.pageMargins ??
               generatedTemplate?.pageMargins ??

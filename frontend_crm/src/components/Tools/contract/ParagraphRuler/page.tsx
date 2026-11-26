@@ -19,7 +19,8 @@ type Props = {
 };
 
 const A4_WIDTH_CM = 21;
-const TICKS_PER_CM = 5;
+const TICKS_PER_CM = 4;
+const TOTAL_TICKS = A4_WIDTH_CM * TICKS_PER_CM;
 
 export default function ParagraphRuler({
   width,
@@ -39,11 +40,28 @@ export default function ParagraphRuler({
 
     const ruler = rulerRef.current;
 
-    if (!ruler) return;
+    if (!ruler || !width) return;
 
     const rect = ruler.getBoundingClientRect();
 
     if (!rect.width) return;
+
+    const tickSize = width / TOTAL_TICKS;
+
+    function snapToTick(value: number, min: number, max: number) {
+      const minTick = Math.ceil(min / tickSize - 0.000001);
+      const maxTick = Math.floor(max / tickSize + 0.000001);
+
+      if (minTick > maxTick) {
+        return Math.max(min, Math.min(value, max));
+      }
+
+      const selectedTick = Math.round(value / tickSize);
+
+      const finalTick = Math.max(minTick, Math.min(selectedTick, maxTick));
+
+      return finalTick * tickSize;
+    }
 
     function handleMove(moveEvent: PointerEvent) {
       const position = Math.max(
@@ -51,24 +69,35 @@ export default function ParagraphRuler({
         Math.min(width, ((moveEvent.clientX - rect.left) / rect.width) * width),
       );
 
+      // Recuo esquerdo
       if (type === "left") {
+        const maxLeft = width - indentRight;
+
         onChange({
-          indentLeft: Math.min(position, width - indentRight),
+          indentLeft: snapToTick(position, 0, maxLeft),
         });
       }
 
+      // Recuo direito
       if (type === "right") {
+        const minRight = indentLeft;
+
+        const snappedPosition = snapToTick(position, minRight, width);
+
         onChange({
-          indentRight: width - Math.max(position, indentLeft),
+          indentRight: width - snappedPosition,
         });
       }
 
+      // Recuo da primeira linha
       if (type === "first") {
+        const minFirst = indentLeft;
+        const maxFirst = width - indentRight;
+
+        const snappedPosition = snapToTick(position, minFirst, maxFirst);
+
         onChange({
-          firstLineIndent: Math.max(
-            0,
-            Math.min(width - indentRight - indentLeft, position - indentLeft),
-          ),
+          firstLineIndent: snappedPosition - indentLeft,
         });
       }
     }
@@ -84,10 +113,7 @@ export default function ParagraphRuler({
     window.addEventListener("pointercancel", handleUp);
   }
 
-  const ticks = Array.from(
-    { length: A4_WIDTH_CM * TICKS_PER_CM + 1 },
-    (_, index) => index,
-  );
+  const ticks = Array.from({ length: TOTAL_TICKS + 1 }, (_, index) => index);
 
   return (
     <div
@@ -98,17 +124,25 @@ export default function ParagraphRuler({
       {ticks.map((tick) => {
         const isMajor = tick % TICKS_PER_CM === 0;
 
+        const isHalf = tick % (TICKS_PER_CM / 2) === 0 && !isMajor;
+
+        const tickClass = isMajor
+          ? styles.rulerTickMajor
+          : isHalf
+            ? styles.rulerTickHalf
+            : styles.rulerTick;
+
         return (
           <span
             key={tick}
-            className={isMajor ? styles.rulerTickMajor : styles.rulerTick}
+            className={tickClass}
             style={{
-              left: `${(tick / (A4_WIDTH_CM * TICKS_PER_CM)) * 100}%`,
+              left: `${(tick / TOTAL_TICKS) * 100}%`,
             }}
           >
             {isMajor && tick / TICKS_PER_CM < A4_WIDTH_CM && (
               <small>{tick / TICKS_PER_CM}</small>
-            )}{" "}
+            )}
           </span>
         );
       })}

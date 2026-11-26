@@ -10,8 +10,7 @@
   user-select: none;
 }
 
-.rulerTick,
-.rulerTickMajor {
+.rulerTick {
   position: absolute;
   bottom: 0;
 
@@ -21,8 +20,24 @@
   background: var(--textBase);
 }
 
+.rulerTickHalf {
+  position: absolute;
+  bottom: 0;
+
+  width: 1.5px;
+  height: 11px;
+
+  background: var(--textBase);
+}
+
 .rulerTickMajor {
+  position: absolute;
+  bottom: 0;
+
+  width: 1.5px;
   height: 15px;
+
+  background: var(--textBase);
 }
 
 .rulerTickMajor small {
@@ -41,7 +56,6 @@
 
 .rulerMarker {
   position: absolute;
-  z-index: 2;
 
   display: flex;
   align-items: center;
@@ -61,7 +75,7 @@
 
 .rulerMarker svg {
   display: block;
-  rotate: calc(90deg);
+  rotate: 90deg;
   width: 14px;
   height: 14px;
 }
@@ -74,7 +88,7 @@
 .leftIndent {
   bottom: 0;
   transform: translateX(-50%);
-  rotate: calc(180deg);
+  rotate: 180deg;
 }
 
 .rightIndent {

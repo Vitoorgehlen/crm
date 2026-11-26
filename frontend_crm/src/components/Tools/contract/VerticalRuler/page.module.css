@@ -10,8 +10,8 @@
   user-select: none;
 }
 
-.verticalTick,
-.verticalTickMajor {
+/* Traços menores: 0,25 cm */
+.verticalTick {
   position: absolute;
   right: 0;
 
@@ -21,8 +21,24 @@
   background: var(--textBase);
 }
 
+.verticalTickHalf {
+  position: absolute;
+  right: 0;
+
+  width: 11px;
+  height: 1.5px;
+
+  background: var(--textBase);
+}
+
 .verticalTickMajor {
+  position: absolute;
+  right: 0;
+
   width: 15px;
+  height: 1.5px;
+
+  background: var(--textBase);
 }
 
 .verticalTickLabel {
@@ -33,7 +49,7 @@
   transform: translateY(-50%);
 
   font-size: 9px;
-  font-weight: 400;
+  font-weight: 200;
   color: var(--primaryText);
 }
 

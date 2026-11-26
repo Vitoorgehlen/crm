@@ -167,6 +167,11 @@ enum Permission {
   CONTRACT_READ
   CONTRACT_UPDATE
   CONTRACT_DELETE
+
+  CONTRACT_TEMPLATE_CREATE
+  CONTRACT_TEMPLATE_READ
+  CONTRACT_TEMPLATE_UPDATE
+  CONTRACT_TEMPLATE_DELETE
 }
 
 model Client {
@@ -499,6 +504,8 @@ model ContractTemplate {
   content     Json
   pageMargins Json?
 
+  allowedUserIds Int[] @default([])
+
   createdBy Int?
   updatedBy Int?
 
@@ -512,7 +519,6 @@ model ContractTemplate {
 
   generatedContracts GeneratedContract[]
 
-  // Variáveis utilizadas por este modelo
   variables ContractVariable[] @relation("TemplateContractVariables")
 
   @@index([companyId])
@@ -542,6 +548,8 @@ model GeneratedContract {
   content     Json
   pageMargins Json?
 
+  allowedUserIds Int[] @default([])
+
   sellerType ContractPersonType @default(SINGULAR_M)
   buyerType  ContractPersonType @default(SINGULAR_M)
 
@@ -557,9 +565,9 @@ model GeneratedContract {
   deal     Deal?             @relation(fields: [dealId], references: [id], onDelete: SetNull)
   template ContractTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
-  creator   User               @relation("UserGeneratedContractsCreated", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater   User               @relation("UserGeneratedContractsUpdated", fields: [updatedBy], references: [id], onDelete: Restrict)
-  // Variáveis utilizadas neste contrato
+  creator User @relation("UserGeneratedContractsCreated", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater User @relation("UserGeneratedContractsUpdated", fields: [updatedBy], references: [id], onDelete: Restrict)
+
   variables ContractVariable[] @relation("GeneratedContractVariables")
 
   @@index([companyId, dealId])
