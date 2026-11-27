@@ -271,11 +271,6 @@
   font-weight: 700;
 }
 
-.sharedUsersEmpty {
-  color: var(--primaryText);
-  font-size: 12px;
-}
-
 .conditionalSection {
   width: 100%;
   display: flex;
@@ -310,7 +305,6 @@
 
   padding-left: 30px;
   box-sizing: content-box;
-  background-color: red;
 }
 
 .verticalRulerColumn {

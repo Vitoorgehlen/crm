@@ -2,10 +2,13 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  padding-top: 20px;
+
+  border-top: 1px solid var(--textBase);
 }
 
 .conditionalHeader h4 {
-  color: var(--primaryText);
+  color: var(--textBase);
 }
 
 .conditionalFormHeader h4 {
@@ -133,6 +136,7 @@
 
 .emptyConditional {
   display: flex;
+  margin-bottom: 20px;
   align-items: center;
   justify-content: center;
   gap: 9px;

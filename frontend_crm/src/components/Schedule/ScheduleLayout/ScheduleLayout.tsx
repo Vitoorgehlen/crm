@@ -224,7 +224,6 @@ export default function ScheduleLayout() {
 
         const data = await res.json();
         setClientBirth(data);
-        console.log(data);
       } catch (err) {
         console.error(err);
       }

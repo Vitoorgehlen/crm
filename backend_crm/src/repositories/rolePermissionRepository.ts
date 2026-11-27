@@ -92,25 +92,63 @@ export async function createDefaultRolePermissions(companyId: number) {
   });
 }
 
-export async function getMyRolePermissions(
-  userId: number,
-): Promise<Permission[]> {
+export async function getMyRolePermissions(userId: number): Promise<{
+  permissions: Permission[];
+  contractLimits: {
+    maxContractTemplates: number | null;
+    maxContractGenerated: number | null;
+  };
+  contractUsage: {
+    contractTemplates: number;
+    generatedContracts: number;
+  };
+}> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true, role: true },
+    select: {
+      companyId: true,
+      role: true,
+      company: {
+        select: {
+          maxContractTemplates: true,
+          maxContractGenerated: true,
+        },
+      },
+    },
   });
   if (!user) throw new Error("Empresa não encontrada.");
 
-  const rolePermissions = await prisma.rolePermission.findMany({
-    where: {
-      companyId: user.companyId,
-      role: user.role,
-      allowed: true,
-    },
-    select: { permission: true },
-  });
+  const [rolePermissions, contractTemplates, generatedContracts] =
+    await Promise.all([
+      prisma.rolePermission.findMany({
+        where: {
+          companyId: user.companyId,
+          role: user.role,
+          allowed: true,
+        },
+        select: { permission: true },
+      }),
 
-  return rolePermissions.map((rolePer) => rolePer.permission);
+      prisma.contractTemplate.count({
+        where: { companyId: user.companyId },
+      }),
+
+      prisma.generatedContract.count({
+        where: { companyId: user.companyId },
+      }),
+    ]);
+
+  return {
+    permissions: rolePermissions.map((rolePer) => rolePer.permission),
+    contractLimits: {
+      maxContractTemplates: user.company.maxContractTemplates,
+      maxContractGenerated: user.company.maxContractGenerated,
+    },
+    contractUsage: {
+      contractTemplates,
+      generatedContracts,
+    },
+  };
 }
 
 export async function getRolePermissionsByCompany(

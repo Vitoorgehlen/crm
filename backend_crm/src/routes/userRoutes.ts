@@ -6,6 +6,7 @@ import {
   getUser,
   updateTeamUser,
   updateUser,
+  getUserContractAccess,
 } from "../repositories/userRepository";
 import type { AuthenticatedRequest } from "../types/express";
 import loginRequired from "../middlewares/loginRequired";
@@ -41,6 +42,23 @@ router.get("/users", loginRequired, async (req, res) => {
 
   try {
     const user = await getUser(userId);
+    res.json(user);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ error: "Erro ao buscar usuário." });
+  }
+});
+
+router.get("/users/contract-access", loginRequired, async (req, res) => {
+  const { user } = req as AuthenticatedRequest;
+  const { id: userId } = user;
+
+  if (!userId) {
+    return res.status(400).json({ error: "Usuário inválido." });
+  }
+
+  try {
+    const user = await getUserContractAccess(userId);
     res.json(user);
   } catch (err) {
     console.log(err);

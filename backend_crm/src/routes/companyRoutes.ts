@@ -29,7 +29,14 @@ router.post(
     const superUser = req.superUser;
     if (!superUser) return res.status(403).json({ error: "Acesso negado." });
 
-    const { name, expiresAt, plan, maxUsers } = req.body;
+    const {
+      name,
+      expiresAt,
+      plan,
+      maxUsers,
+      maxContractTemplates,
+      maxContractGenerated,
+    } = req.body;
 
     if (name !== undefined && typeof name !== "string") {
       return res
@@ -58,6 +65,24 @@ router.post(
         .json({ error: "maxUsers deve ser um número positivo." });
     }
 
+    if (
+      maxContractTemplates &&
+      (isNaN(maxContractTemplates) || maxContractTemplates <= 0)
+    ) {
+      return res
+        .status(400)
+        .json({ error: "maxContractTemplates deve ser um número positivo." });
+    }
+
+    if (
+      maxContractGenerated &&
+      (isNaN(maxContractGenerated) || maxContractGenerated <= 0)
+    ) {
+      return res
+        .status(400)
+        .json({ error: "maxContractGenerated deve ser um número positivo." });
+    }
+
     try {
       const newCompany = await addCompany(
         superUser.id,
@@ -65,6 +90,8 @@ router.post(
         expiresAt,
         plan,
         maxUsers,
+        maxContractTemplates,
+        maxContractGenerated,
       );
       const newPermissions = await createDefaultRolePermissions(newCompany.id);
       res.status(201).json({
@@ -161,7 +188,15 @@ router.put(
     if (!companyId || isNaN(companyId))
       return res.status(400).json({ error: "ID inválido" });
 
-    const { name, expiresAt, plan, maxUsers, isActive } = req.body;
+    const {
+      name,
+      expiresAt,
+      plan,
+      maxUsers,
+      isActive,
+      maxContractTemplates,
+      maxContractGenerated,
+    } = req.body;
 
     if (name !== undefined && typeof name !== "string") {
       return res
@@ -190,6 +225,24 @@ router.put(
         .json({ error: "maxUsers deve ser um número positivo." });
     }
 
+    if (
+      maxContractTemplates &&
+      (isNaN(maxContractTemplates) || maxContractTemplates <= 0)
+    ) {
+      return res
+        .status(400)
+        .json({ error: "maxContractTemplates deve ser um número positivo." });
+    }
+
+    if (
+      maxContractGenerated &&
+      (isNaN(maxContractGenerated) || maxContractGenerated <= 0)
+    ) {
+      return res
+        .status(400)
+        .json({ error: "maxContractGenerated deve ser um número positivo." });
+    }
+
     if (typeof isActive !== "undefined" && typeof isActive !== "boolean") {
       return res.status(400).json({ error: 'isActive" deve ser um booleano.' });
     }
@@ -203,6 +256,8 @@ router.put(
         plan,
         maxUsers,
         isActive,
+        maxContractTemplates,
+        maxContractGenerated,
       );
 
       res.status(200).json(newCompany);

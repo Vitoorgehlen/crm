@@ -16,13 +16,15 @@ model SuperUser {
 }
 
 model Company {
-  id              Int              @id @default(autoincrement())
-  name            String
-  plan            SubscriptionPlan
-  expiresAt       DateTime
-  maxUsers        Int?
-  autoPayExpenses Boolean          @default(true)
-  isActive        Boolean          @default(true)
+  id                   Int              @id @default(autoincrement())
+  name                 String
+  plan                 SubscriptionPlan
+  expiresAt            DateTime
+  maxUsers             Int?
+  maxContractTemplates Int?
+  maxContractGenerated Int?
+  autoPayExpenses      Boolean          @default(true)
+  isActive             Boolean          @default(true)
 
   users                     User[]
   clients                   Client[]

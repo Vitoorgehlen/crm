@@ -19,7 +19,7 @@ router.get("/my-role-permission", loginRequired, async (req, res) => {
 
   try {
     const rolePermission = await getMyRolePermissions(userId);
-    res.json({ permissions: rolePermission });
+    res.json(rolePermission);
   } catch (err) {
     console.log(err);
     res.status(500).json({ error: "Erro ao buscar as permissões." });

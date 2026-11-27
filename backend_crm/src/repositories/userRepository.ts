@@ -74,6 +74,39 @@ export async function getUser(id: number) {
   });
 }
 
+export async function getUserContractAccess(id: number) {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { company: { select: { plan: true } }, companyId: true },
+  });
+  if (!user) throw new Error("Usuário não encontrado.");
+
+  const hasTeamDeals = PLAN_CONFIG[user.company.plan].features.TEAM_DEALS;
+  if (!hasTeamDeals)
+    throw new Error("Seu plano não possui acesso a negociações em equipe");
+
+  const users = await prisma.user.findMany({
+    where: { companyId: user.companyId, isActive: true },
+  });
+
+  const usersWithPermissions = await Promise.all(
+    users.map(async (user) => {
+      const [canReadContracts, canReadTemplates] = await Promise.all([
+        checkUserPermission(user.id, "CONTRACT_READ"),
+        checkUserPermission(user.id, "CONTRACT_TEMPLATE_READ"),
+      ]);
+
+      return {
+        ...user,
+        canReadContracts,
+        canReadTemplates,
+      };
+    }),
+  );
+
+  return usersWithPermissions;
+}
+
 export async function getMe(id: number) {
   return prisma.user.findUnique({
     where: { id },

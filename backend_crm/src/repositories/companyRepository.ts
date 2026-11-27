@@ -9,6 +9,8 @@ export async function addCompany(
   expiresAt: number,
   plan: SubscriptionPlan,
   maxUsers?: number,
+  maxContractTemplates?: number,
+  maxContractGenerated?: number,
 ) {
   const isSuperUser = await prisma.superUser.findUnique({
     where: { id: superUserId },
@@ -29,6 +31,12 @@ export async function addCompany(
   const finalMaxUsers =
     maxUsers && maxUsers > 0 ? maxUsers : planConfig.limits.maxUsers;
 
+  const finalMaxContractTemplates =
+    maxContractTemplates && maxContractTemplates > 0 ? maxContractTemplates : 3;
+
+  const finalMaxContractGenerated =
+    maxContractGenerated && maxContractGenerated > 0 ? maxContractGenerated : 6;
+
   return prisma.company.create({
     data: {
       name: name,
@@ -36,6 +44,8 @@ export async function addCompany(
       plan,
       maxUsers: finalMaxUsers,
       isActive: true,
+      maxContractTemplates: finalMaxContractTemplates,
+      maxContractGenerated: finalMaxContractGenerated,
     },
   });
 }
@@ -106,6 +116,8 @@ export async function updateCompany(
   plan?: SubscriptionPlan,
   maxUsers?: number,
   isActive?: boolean,
+  maxContractTemplates?: number,
+  maxContractGenerated?: number,
 ) {
   const isSuperUser = await prisma.superUser.findUnique({
     where: { id: superUserId },
@@ -138,6 +150,12 @@ export async function updateCompany(
 
   let finalExpire: Date | undefined;
 
+  const finalMaxContractTemplates =
+    maxContractTemplates && maxContractTemplates > 0 ? maxContractTemplates : 3;
+
+  const finalMaxContractGenerated =
+    maxContractGenerated && maxContractGenerated > 0 ? maxContractGenerated : 6;
+
   if (expiresAt !== undefined && expiresAt > 1) {
     const today = new Date();
 
@@ -160,6 +178,8 @@ export async function updateCompany(
       }),
       ...(finalMaxUsers !== undefined && {
         maxUsers: finalMaxUsers,
+        maxContractTemplates: finalMaxContractTemplates,
+        maxContractGenerated: finalMaxContractGenerated,
       }),
       ...(typeof isActive === "boolean" && { isActive }),
     },

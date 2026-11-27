@@ -126,16 +126,6 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     );
   }
 
-  console.log("PROTECTED ROUTE:", {
-    pathname,
-    isLoading,
-    hasToken: !!token,
-    userType,
-    permissions,
-    planRules,
-    canReadContracts,
-  });
-
   if (pathname === "/") return <>{children}</>;
   if (publicPaths.includes(pathname)) return <>{children}</>;
   if (!token && authPages.includes(pathname)) return <>{children}</>;

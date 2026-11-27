@@ -13,6 +13,8 @@ interface AuthContextType {
   userType: "user" | "superuser" | null;
   userId: number | null;
   planRules: string[] | null;
+  contractLimits: ContractLimits;
+  contractUsage: ContractUsage;
   login: (
     token: string,
     planRules: string[] | null,
@@ -23,6 +25,16 @@ interface AuthContextType {
   isLoading: boolean;
 }
 
+interface ContractLimits {
+  maxContractTemplates: number | null;
+  maxContractGenerated: number | null;
+}
+
+interface ContractUsage {
+  contractTemplates: number | null;
+  contractGenerated: number | null;
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -31,6 +43,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [userType, setUserType] = useState<"user" | "superuser" | null>(null);
   const [userId, setUserId] = useState<number | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [contractLimits, setContractLimits] = useState<ContractLimits>({
+    maxContractTemplates: null,
+    maxContractGenerated: null,
+  });
+  const [contractUsage, setContractUsage] = useState<ContractUsage>({
+    contractTemplates: null,
+    contractGenerated: null,
+  });
   const [planRules, setPlanRules] = useState<string[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -56,21 +76,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const data = await res.json();
 
-      const perms: string[] = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.permissions)
-          ? data.permissions
-          : [];
-
-      setPermissions(perms);
+      setPermissions(Array.isArray(data?.permissions) ? data.permissions : []);
+      setContractLimits({
+        maxContractTemplates:
+          data?.contractLimits?.maxContractTemplates ?? null,
+        maxContractGenerated:
+          data?.contractLimits?.maxContractGenerated ?? null,
+      });
+      setContractUsage({
+        contractTemplates: data?.contractUsage?.contractTemplates ?? null,
+        contractGenerated: data?.contractUsage?.generatedContracts ?? null,
+      });
     } catch (err) {
       console.error(err);
       setToken(null);
       setUserType(null);
       setUserId(null);
       setPermissions([]);
+      setPlanRules(null);
+      setContractLimits({
+        maxContractTemplates: null,
+        maxContractGenerated: null,
+      });
+      setContractUsage({
+        contractTemplates: null,
+        contractGenerated: null,
+      });
       localStorage.removeItem("token");
       localStorage.removeItem("userType");
+      localStorage.removeItem("planRules");
     } finally {
       setIsLoading(false);
     }
@@ -97,10 +131,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserType(null);
     setUserId(null);
     setPermissions([]);
+    setContractLimits({
+      maxContractTemplates: null,
+      maxContractGenerated: null,
+    });
+    setContractUsage({
+      contractTemplates: null,
+      contractGenerated: null,
+    });
     setPlanRules(null);
     localStorage.removeItem("token");
     localStorage.removeItem("userType");
     localStorage.removeItem("companyPlan");
+    localStorage.removeItem("planRules");
   };
 
   useEffect(() => {
@@ -155,6 +198,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         planRules,
         login,
         permissions,
+        contractLimits,
+        contractUsage,
         logout,
         isLoading,
       }}

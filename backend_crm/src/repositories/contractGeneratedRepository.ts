@@ -15,7 +15,14 @@ export async function addGeneratedContract(
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true },
+    select: {
+      companyId: true,
+      company: {
+        select: {
+          maxContractGenerated: true,
+        },
+      },
+    },
   });
 
   if (!user) throw new Error("Usuário não encontrado.");
@@ -38,6 +45,15 @@ export async function addGeneratedContract(
     throw new Error("O conteúdo do contrato é inválido.");
 
   return prisma.$transaction(async (tx) => {
+    const countContract = await tx.generatedContract.count({
+      where: { companyId: user.companyId },
+    });
+    if (
+      user.company.maxContractGenerated !== null &&
+      countContract >= user.company.maxContractGenerated
+    )
+      throw new Error("Você atingiu o limite de contratos.");
+
     const template = await tx.contractTemplate.findFirst({
       where: {
         id: data.templateId,

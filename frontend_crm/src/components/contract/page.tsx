@@ -61,6 +61,7 @@ import ContractToolbar from "./toolbar/page";
 import PartyVariablePanel from "./partyVariablesPanel/page";
 import CreatePartyVariablePanel from "./partyVariablesPanel/createPartyVariables";
 import ConditionalVariableSection from "./conditionalSection/page";
+import Tooltip from "../Tools/Tooltip/Tooltip";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -127,7 +128,13 @@ export default function ContractEditor(props: ContractProps) {
     props.allowedUserIds ?? [],
   );
   const [companyUsers, setCompanyUsers] = useState<
-    Array<{ id: number; name?: string; role: string }>
+    Array<{
+      id: number;
+      name?: string;
+      role: string;
+      canReadContracts: boolean;
+      canReadTemplates: boolean;
+    }>
   >([]);
   const adminUser = companyUsers.find((user) => user.role === "ADMIN");
 
@@ -166,6 +173,7 @@ export default function ContractEditor(props: ContractProps) {
     return props.templateId > 0 ? `templateId=${props.templateId}` : null;
   })();
 
+  const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
 
@@ -704,31 +712,6 @@ export default function ContractEditor(props: ContractProps) {
     }
   }
 
-  function isConditionalVariableEnabled(variableId: string): boolean {
-    if (!editor) return false;
-
-    const fullId = `conditional.${variableId}`;
-    let enabled = false;
-
-    editor.state.doc.descendants((node) => {
-      if (!node.isText && node.type.name !== "contractVariable") {
-        return;
-      }
-
-      const mark = node.marks.find(
-        (item) =>
-          item.type.name === "conditionalVariable" &&
-          item.attrs.variableId === fullId,
-      );
-
-      if (mark?.attrs.enabled === true) {
-        enabled = true;
-      }
-    });
-
-    return enabled;
-  }
-
   async function handleDeleteVariable(variableId: string) {
     if (!token || !editor) return;
 
@@ -789,6 +772,8 @@ export default function ContractEditor(props: ContractProps) {
     contractId: number | null,
   ): Promise<boolean> {
     setSuccess("");
+    if (loading) return false;
+    setLoading(true);
 
     if (!iCanSave) {
       setError(
@@ -926,19 +911,22 @@ export default function ContractEditor(props: ContractProps) {
 
       setError("");
       setSuccess("Contrato salvo com sucesso!");
+      setLoading(false);
 
       return true;
     } catch (err) {
       console.error("Erro ao salvar contrato:", err);
 
       setError(err instanceof Error ? err.message : "Erro ao salvar contrato.");
-
+      setLoading(false);
       return false;
     }
   }
 
   async function handleDeleteContract(contractId: number) {
     if (!token) return;
+    if (loading) return;
+    setLoading(true);
 
     if (!iCanDelete) {
       setError(
@@ -968,10 +956,11 @@ export default function ContractEditor(props: ContractProps) {
 
       onDeleted(contractId);
       setError("");
+      setLoading(false);
       onBack();
     } catch (err) {
       console.error("Erro ao apagar contrato:", err);
-
+      setLoading(false);
       setError(err instanceof Error ? err.message : "Erro ao apagar contrato.");
     }
   }
@@ -1103,10 +1092,32 @@ export default function ContractEditor(props: ContractProps) {
           underline: false,
           fontSize: "12px",
           color: "#141519",
+          conditionalState: "",
+          indentLeft: 0,
+          indentRight: 0,
+          firstLineIndent: 0,
         };
       }
 
       const { selection, doc } = editor.state;
+
+      const enabledConditionalIds = new Set<string>();
+
+      doc.descendants((node) => {
+        if (!node.isText && node.type.name !== "contractVariable") {
+          return;
+        }
+
+        const mark = node.marks.find(
+          (item) =>
+            item.type.name === "conditionalVariable" &&
+            item.attrs.enabled === true,
+        );
+
+        if (mark?.attrs.variableId) {
+          enabledConditionalIds.add(String(mark.attrs.variableId));
+        }
+      });
 
       const fontSizes = new Set<string>();
       const paragraphAttrs = editor.getAttributes("paragraph");
@@ -1132,6 +1143,8 @@ export default function ContractEditor(props: ContractProps) {
 
         fontSize: fontSizes.size > 1 ? "" : ([...fontSizes][0] ?? "12px"),
         color: editor.getAttributes("textStyle").color ?? "#141519",
+
+        conditionalState: [...enabledConditionalIds].sort().join("|"),
 
         indentLeft: Number(paragraphAttrs.indentLeft ?? 0),
         indentRight: Number(paragraphAttrs.indentRight ?? 0),
@@ -1334,9 +1347,10 @@ export default function ContractEditor(props: ContractProps) {
           refreshVariables("seller", sellerType, nextVariables);
           refreshVariables("buyer", buyerType, nextVariables);
         }
-      } else {
-        await fetchVariable();
-      }
+      } else await fetchVariable();
+
+      if (variableType === "conditional")
+        await handleSaveContract(props.contractId);
 
       const savedVariableId = String(data.id ?? editingVariableId ?? "");
       resetVariables();
@@ -1363,6 +1377,7 @@ export default function ContractEditor(props: ContractProps) {
     props.contractId,
     props.mode,
     conditionalText,
+    handleSaveContract,
   ]);
 
   useEffect(() => {
@@ -1370,7 +1385,7 @@ export default function ContractEditor(props: ContractProps) {
 
     async function loadUsers() {
       try {
-        const res = await fetch(`${API}/users`, {
+        const res = await fetch(`${API}/users/contract-access`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error("Erro ao buscar usuários");
@@ -1877,41 +1892,52 @@ export default function ContractEditor(props: ContractProps) {
                 />
               </div>
 
-              <div className={styles.sharedUsersSection}>
-                <div className={styles.sharedUsersHeader}>
-                  <div>
-                    <h4>
-                      Quem pode{" "}
-                      {props.mode === "template"
-                        ? "utilizar este modelo?"
-                        : "ter acesso a esse contrato?"}
-                    </h4>
+              {companyUsers.length > 1 && (
+                <div className={styles.sharedUsersSection}>
+                  <div className={styles.sharedUsersHeader}>
+                    <div>
+                      <h4>
+                        Quem pode{" "}
+                        {props.mode === "template"
+                          ? "utilizar este modelo?"
+                          : "ter acesso a esse contrato?"}
+                      </h4>
 
-                    {props.mode === "template" ? (
-                      <p>
-                        Selecione os usuários da empresa que vão poder usar esse
-                        modelo para criar contratos particulares.
-                      </p>
-                    ) : (
-                      <p>
-                        Selecione os usuários da empresa que poderão ver esse
-                        contrato.
-                      </p>
-                    )}
+                      {props.mode === "template" ? (
+                        <p>
+                          Selecione os usuários da empresa que vão poder usar
+                          esse modelo para criar contratos particulares.
+                        </p>
+                      ) : (
+                        <p>
+                          Selecione os usuários da empresa que poderão ver esse
+                          contrato.
+                        </p>
+                      )}
+                    </div>
+
+                    <span className={`glass ${styles.sharedUsersCount}`}>
+                      {sharedWithUserIds.length} de {companyUsers.length}{" "}
+                      selecionados
+                    </span>
                   </div>
 
-                  <span className={`glass ${styles.sharedUsersCount}`}>
-                    {sharedWithUserIds.length} de {companyUsers.length}{" "}
-                    selecionados
-                  </span>
-                </div>
-
-                {companyUsers.length > 0 ? (
                   <div className={styles.sharedUsersList}>
                     {companyUsers.map((user) => {
                       const isAdmin = user.role === "ADMIN";
+
+                      const hasReadPermission =
+                        props.mode === "generated"
+                          ? user.canReadContracts
+                          : user.canReadTemplates;
+
+                      const isDisabled = isAdmin || !hasReadPermission;
+
                       const selected =
-                        isAdmin || sharedWithUserIds.includes(user.id);
+                        isAdmin ||
+                        (hasReadPermission &&
+                          sharedWithUserIds.includes(user.id));
+
                       const userName =
                         user.name?.trim() || `Usuário ${user.id}`;
 
@@ -1923,46 +1949,54 @@ export default function ContractEditor(props: ContractProps) {
                         .toUpperCase();
 
                       return (
-                        <label
+                        <Tooltip
                           key={user.id}
-                          className={`glass ${styles.sharedUserOption} ${
-                            selected ? styles.sharedUserOptionSelected : ""
-                          }`}
+                          label={
+                            !hasReadPermission
+                              ? "Peça ao admin acesso aos contratos em Configurações → Permissões."
+                              : isAdmin
+                                ? "O administrador sempre pode ver os contratos"
+                                : userName
+                          }
                         >
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            disabled={isAdmin}
-                            onChange={(e) => {
-                              if (isAdmin) return;
+                          <label
+                            className={`glass ${styles.sharedUserOption} ${
+                              selected ? styles.sharedUserOptionSelected : ""
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              disabled={isDisabled}
+                              onChange={(e) => {
+                                if (isDisabled) return;
 
-                              setSharedWithUserIds((prev) =>
-                                e.target.checked
-                                  ? [...prev, user.id]
-                                  : prev.filter((id) => id !== user.id),
-                              );
-                            }}
-                          />
+                                setSharedWithUserIds((prev) =>
+                                  e.target.checked
+                                    ? [...prev, user.id]
+                                    : prev.filter((id) => id !== user.id),
+                                );
+                              }}
+                            />
 
-                          <span className={`glass ${styles.sharedUserAvatar}`}>
-                            {initials}
-                          </span>
+                            <span
+                              className={`glass ${styles.sharedUserAvatar}`}
+                            >
+                              {initials}
+                            </span>
 
-                          <span className={styles.sharedUserName}>
-                            {userName}
-                          </span>
+                            <span className={styles.sharedUserName}>
+                              {userName}
+                            </span>
 
-                          <span className={styles.sharedUserIndicator} />
-                        </label>
+                            <span className={styles.sharedUserIndicator} />
+                          </label>
+                        </Tooltip>
                       );
                     })}
                   </div>
-                ) : (
-                  <span className={styles.sharedUsersEmpty}>
-                    Nenhum usuário encontrado.
-                  </span>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             <div
@@ -1976,7 +2010,11 @@ export default function ContractEditor(props: ContractProps) {
                 isOpenCreateConditional={isOpenCreateConditional}
                 newVariableName={newVariableName}
                 setNewVariableName={setNewVariableName}
-                isConditionalVariableEnabled={isConditionalVariableEnabled}
+                isConditionalVariableEnabled={(id) =>
+                  toolbarState?.conditionalState
+                    ?.split("|")
+                    .includes(`conditional.${id}`) ?? false
+                }
                 toggleConditionalVariable={toggleConditionalVariable}
                 editConditionalVariable={editConditionalVariable}
                 setConditionalText={setConditionalText}

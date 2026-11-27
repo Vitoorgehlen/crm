@@ -8,7 +8,14 @@ export async function addContractTemplate(
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { companyId: true },
+    select: {
+      companyId: true,
+      company: {
+        select: {
+          maxContractTemplates: true,
+        },
+      },
+    },
   });
 
   if (!user) throw new Error("Usuário não encontrado.");
@@ -50,6 +57,15 @@ export async function addContractTemplate(
 
   const allowedUserIds = data.allowedUserIds ?? [];
   const uniqueIds = [...new Set(allowedUserIds)];
+
+  const countContract = await prisma.contractTemplate.count({
+    where: { companyId: user.companyId },
+  });
+  if (
+    user.company.maxContractTemplates !== null &&
+    countContract >= user.company.maxContractTemplates
+  )
+    throw new Error("Você atingiu o limite de modelos.");
 
   const users = await prisma.user.findMany({
     where: {

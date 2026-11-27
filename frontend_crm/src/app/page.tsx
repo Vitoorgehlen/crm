@@ -12,6 +12,7 @@ import {
   FaCashRegister,
   FaTools,
   FaCheck,
+  FaFileContract,
 } from "react-icons/fa";
 import { MdAltRoute } from "react-icons/md";
 import { TbContract } from "react-icons/tb";
@@ -113,11 +114,11 @@ export default function Home() {
 
           interval = setInterval(() => {
             setOpenBallon((prev) => {
-              if (prev >= 4) return 1;
+              if (prev >= 5) return 1;
 
               return prev + 1;
             });
-          }, 4000);
+          }, 8000);
         } else {
           clearInterval(interval);
         }
@@ -265,7 +266,7 @@ export default function Home() {
                 </p>
               </div>
               <span>
-                A idéia do CLOOP é ajudar você a aprimorar seu atendimento,
+                A ideia do CLOOP é ajudar você a aprimorar seu atendimento,
                 fortalecendo o relacionamento e aumentando as chances de fechar
                 novos negócios.
               </span>
@@ -338,6 +339,32 @@ export default function Home() {
             </div>
           )}
 
+          {openBallon === 5 && (
+            <div className={`glass ${styles.cardDescriptionCloop}`}>
+              <h3>Gere contratos de forma rápida e fácil</h3>
+              <div className={styles.addClient}>
+                <div className={styles.iconWrapper}>
+                  <FaFileContract className={styles.personAddClient} />
+                </div>
+                <p>
+                  Crie modelos de contratos padrão e personalize documentos com
+                  variáveis automáticas dos promitentes e cláusulas
+                  condicionais.
+                </p>
+                <p>
+                  Defina níveis de acesso individuais para cada contrato,
+                  mantendo o controle sobre quem pode visualizar ou editar seus
+                  documentos.
+                </p>
+              </div>
+              <span>
+                Ganhe agilidade na elaboração de contratos, evite edições
+                desnecessárias usando variáveis de promitentes previamente
+                salvas.
+              </span>
+            </div>
+          )}
+
           <div className={styles.changeDescriptionCloop}>
             <button
               type="button"
@@ -366,6 +393,13 @@ export default function Home() {
               onClick={() => setOpenBallon(4)}
             >
               <SlCalculator />
+            </button>
+            <button
+              type="button"
+              className={`${styles.ballonChange} ${openBallon === 5 && styles.ballonChangeActive}`}
+              onClick={() => setOpenBallon(5)}
+            >
+              <FaFileContract />
             </button>
           </div>
         </div>
@@ -674,6 +708,10 @@ export default function Home() {
               <span>
                 Tudo que o plano Agency possui <FaPlus />
               </span>
+              <div className={styles.line}>
+                <FaFileContract className={styles.lineIcon} />
+                <p>Gerador de contratos</p>
+              </div>
               <div className={styles.line}>
                 <FaUser className={styles.lineIcon} />
                 <p>N° de usuários personalizável</p>

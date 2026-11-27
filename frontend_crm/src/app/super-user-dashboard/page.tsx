@@ -20,6 +20,8 @@ interface Company {
   plan: SubscriptionPlan | null;
   expiresAt: string | null;
   maxUsers: number;
+  maxContractTemplates: number | undefined;
+  maxContractGenerated: number | undefined;
   isActive: boolean;
 }
 
@@ -80,6 +82,10 @@ export default function SuperUserPage() {
   const [companyUsers, setCompanyUsers] = useState<number | undefined>(
     undefined,
   );
+  const [maxTemplate, setMaxTemplate] = useState<number | undefined>(undefined);
+  const [maxGenerated, setMaxGenerated] = useState<number | undefined>(
+    undefined,
+  );
   const [addExpire, setAddExpire] = useState<Option<number> | null>(null);
   const [selectedIsActive, setSelectedIsActive] = useState(true);
 
@@ -107,8 +113,6 @@ export default function SuperUserPage() {
         plan: selectedPlan?.value,
         maxUsers: companyUsers,
       };
-
-      console.log(payload);
 
       let response: Response;
       if (selectedCompany && selectedCompany.id) {
@@ -146,6 +150,8 @@ export default function SuperUserPage() {
       setAddExpire(null);
       setSelectedPlan(null);
       setCompanyUsers(undefined);
+      setMaxTemplate(undefined);
+      setMaxGenerated(undefined);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
@@ -242,6 +248,8 @@ export default function SuperUserPage() {
 
       setCompanyName("");
       setCompanyUsers(undefined);
+      setMaxTemplate(undefined);
+      setMaxGenerated(undefined);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
@@ -533,6 +541,22 @@ export default function SuperUserPage() {
                     onChange={(e) => setCompanyUsers(Number(e.target.value))}
                   />
 
+                  <input
+                    className={`form-base ${styles.inputMaxUser}`}
+                    type="number"
+                    placeholder="MaxTemplate"
+                    value={maxTemplate ?? ""}
+                    onChange={(e) => setMaxTemplate(Number(e.target.value))}
+                  />
+
+                  <input
+                    className={`form-base ${styles.inputMaxUser}`}
+                    type="number"
+                    placeholder="MaxGenerated"
+                    value={companyUsers ?? ""}
+                    onChange={(e) => setMaxGenerated(Number(e.target.value))}
+                  />
+
                   <button
                     className={`btn-action glass ${styles.btnSave}`}
                     style={{ width: 80 }}
@@ -577,6 +601,30 @@ export default function SuperUserPage() {
                                     value={companyUsers}
                                     onChange={(e) =>
                                       setCompanyUsers(Number(e.target.value))
+                                    }
+                                  />
+                                </div>
+
+                                <div className={styles.companyInfosText}>
+                                  <p>Max contrato modelo:</p>
+                                  <input
+                                    className={`form-base ${styles.inputMaxUser}`}
+                                    type="number"
+                                    value={maxTemplate}
+                                    onChange={(e) =>
+                                      setMaxTemplate(Number(e.target.value))
+                                    }
+                                  />
+                                </div>
+
+                                <div className={styles.companyInfosText}>
+                                  <p>Max contrato particular:</p>
+                                  <input
+                                    className={`form-base ${styles.inputMaxUser}`}
+                                    type="number"
+                                    value={maxGenerated}
+                                    onChange={(e) =>
+                                      setMaxGenerated(Number(e.target.value))
                                     }
                                   />
                                 </div>
@@ -686,7 +734,13 @@ export default function SuperUserPage() {
                                     ).toLocaleDateString("pt-BR")
                                   : "Vitalício"}
                               </h5>
-                              <h5>{company.maxUsers}</h5>
+                              <h5>MaxUsers: {company.maxUsers}</h5>
+                              <h5>
+                                MaxTemplate: {company.maxContractTemplates}
+                              </h5>
+                              <h5>
+                                MaxGenerated: {company.maxContractGenerated}
+                              </h5>
                             </div>
 
                             <button
@@ -696,6 +750,12 @@ export default function SuperUserPage() {
                                 setCompanyName(company.name);
                                 setSelectedIsActive(company.isActive);
                                 setCompanyUsers(company.maxUsers);
+                                setMaxTemplate(
+                                  company.maxContractTemplates ?? 0,
+                                );
+                                setMaxGenerated(
+                                  company.maxContractGenerated ?? 0,
+                                );
                                 setSelectedPlan(
                                   planOptions.find(
                                     (p) => p.value === company.plan,

@@ -84,6 +84,14 @@
   color: var(--primaryColor);
 }
 
+.folders .disabled,
+.folders .disabled:hover {
+  border-color: var(--textBase);
+  color: var(--textBase);
+  background-color: var(--mainBg);
+  cursor: default;
+}
+
 .folders .back {
   background-color: var(--mainBg);
   border: 1px solid var(--errorColor);

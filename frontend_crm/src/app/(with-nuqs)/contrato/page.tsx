@@ -27,7 +27,8 @@ function upsertContract<T extends { id: number }>(prev: T[], saved: T): T[] {
 
 export default function Contrato() {
   const router = useRouter();
-  const { token, permissions, isLoading } = useAuth();
+  const { token, permissions, isLoading, contractLimits, contractUsage } =
+    useAuth();
 
   const [contractsDefault, setContractsDefault] = useState<SavedContract[]>([]);
   const [generated, setGenerated] = useState<GeneratedContractResponse[]>([]);
@@ -204,7 +205,6 @@ export default function Contrato() {
     setContractId(String(contract.id));
     setTemplateIdParam(null);
     setChooseTemplate(null);
-    // ou reset();
   }
 
   function handleTemplateDeleted(deletedId: number) {
@@ -224,6 +224,18 @@ export default function Contrato() {
   const generatedContract = activeGeneratedEditor?.contract;
   const generatedTemplate = activeGeneratedEditor?.template;
 
+  const isMaxTemplate =
+    contractLimits.maxContractTemplates !== null &&
+    ((contractUsage.contractTemplates ?? 0) >=
+      contractLimits.maxContractTemplates ||
+      contractsDefault.length >= contractLimits.maxContractTemplates);
+
+  const isMaxGenerated =
+    contractLimits.maxContractGenerated !== null &&
+    ((contractUsage.contractGenerated ?? 0) >=
+      contractLimits.maxContractGenerated ||
+      generated.length >= contractLimits.maxContractGenerated);
+
   return (
     <div className={styles.page}>
       <main className={styles.main}>
@@ -242,10 +254,19 @@ export default function Contrato() {
 
               <div className={styles.folders}>
                 {permissions.includes("CONTRACT_TEMPLATE_CREATE") && (
-                  <Tooltip label="Criar um contrato modelo">
+                  <Tooltip
+                    label={
+                      isMaxTemplate
+                        ? "Você atingiu o limite de modelos"
+                        : "Criar um contrato modelo"
+                    }
+                  >
                     <button
-                      className={`glass ${styles.addContract}`}
+                      className={`glass ${styles.addContract} ${
+                        isMaxTemplate ? styles.disabled : ""
+                      }`}
                       type="button"
+                      disabled={isMaxTemplate}
                       onClick={openNewTemplate}
                     >
                       <FiFolderPlus className={styles.icon} />
@@ -313,10 +334,19 @@ export default function Contrato() {
                 ) : (
                   <div className={styles.folders}>
                     {permissions.includes("CONTRACT_CREATE") && (
-                      <Tooltip label="Criar um contrato a partir de modelo">
+                      <Tooltip
+                        label={
+                          isMaxGenerated
+                            ? "Você atingiu o limite de contratos"
+                            : "Criar um contrato a partir de modelo"
+                        }
+                      >
                         <button
                           type="button"
-                          className={`glass ${styles.addContract}`}
+                          className={`glass ${styles.addContract} ${
+                            isMaxGenerated ? styles.disabled : ""
+                          }`}
+                          disabled={isMaxGenerated}
                           onClick={openTemplateSelection}
                         >
                           <FiFolderPlus className={styles.icon} />
@@ -341,6 +371,12 @@ export default function Contrato() {
                         </Tooltip>
                       ))}
                   </div>
+                )}
+                {isMaxGenerated && (
+                  <p>
+                    Recomendamos que, após finalizar o contrato, você salve uma
+                    cópia em seu computador e apague o contrato do sistema.{" "}
+                  </p>
                 )}
               </div>
             )}

@@ -81,7 +81,14 @@ export default function ConditionalVariableSection({
                   <button
                     type="button"
                     className={styles.conditionalToggle}
-                    onClick={() => toggleConditionalVariable(id)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggleConditionalVariable(id);
+                    }}
+                    aria-label={
+                      enabled ? "Desativar variável" : "Ativar variável"
+                    }
+                    aria-pressed={enabled}
                   >
                     {enabled ? (
                       <FaCircleCheck className={styles.variableCheck} />
@@ -138,7 +145,10 @@ export default function ConditionalVariableSection({
                       <button
                         type="button"
                         className={styles.editConditional}
-                        onClick={() => editConditionalVariable(variable)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          editConditionalVariable(variable);
+                        }}
                         aria-label={`Editar ${variable.label}`}
                       >
                         <FaPen />
@@ -149,12 +159,13 @@ export default function ConditionalVariableSection({
                       <button
                         type="button"
                         className={styles.deleteConditional}
-                        onClick={() =>
+                        onClick={(event) => {
+                          event.stopPropagation();
                           setVariableToDelete({
                             id,
                             label: variable.label,
-                          })
-                        }
+                          });
+                        }}
                         aria-label={`Excluir ${variable.label}`}
                       >
                         <FaTrashAlt />
