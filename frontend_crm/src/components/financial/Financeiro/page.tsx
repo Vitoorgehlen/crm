@@ -556,61 +556,55 @@ export default function ExpenseCard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {movements
-                      .slice()
-                      .reverse()
-                      .map((mov) => (
-                        <tr key={mov.id}>
-                          <td className={styles.onlyDesktop}>
-                            <div className={styles.iconRecived}>
-                              <BsCash className={styles.icon} />
-                              {mov.type === "EXPENSE" ? (
-                                <FaArrowUpLong className={styles.arrowUp} />
-                              ) : (
-                                <FaArrowDownLong className={styles.arrowDown} />
-                              )}
-                            </div>
-                          </td>
-                          <td className={styles.infoMovements}>
-                            {new Date(mov.createdAt).toLocaleDateString(
-                              "pt-BR",
+                    {movements.slice().map((mov) => (
+                      <tr key={mov.id}>
+                        <td className={styles.onlyDesktop}>
+                          <div className={styles.iconRecived}>
+                            <BsCash className={styles.icon} />
+                            {mov.type === "EXPENSE" ? (
+                              <FaArrowUpLong className={styles.arrowUp} />
+                            ) : (
+                              <FaArrowDownLong className={styles.arrowDown} />
                             )}
-                          </td>
-                          <td>{mov.description || "Não encontrada"}</td>
-                          <td
-                            className={`${styles.infoMovements} ${styles.onlyDesktop}`}
+                          </div>
+                        </td>
+                        <td className={styles.infoMovements}>
+                          {new Date(mov.createdAt).toLocaleDateString("pt-BR")}
+                        </td>
+                        <td>{mov.description || "Não encontrada"}</td>
+                        <td
+                          className={`${styles.infoMovements} ${styles.onlyDesktop}`}
+                        >
+                          {mov.type === "EXPENSE" ? "Despesa" : "Entrada"}
+                        </td>
+                        <td
+                          className={`${styles.infoMovements} ${styles.onlyDesktop}`}
+                        >
+                          {mov.creator?.name || `Usuário ${mov.creator?.name}`}
+                        </td>
+                        <td>
+                          <div
+                            className={`${styles.accountBalance} ${mov.type === "EXPENSE" ? styles.isExpense : styles.isIncome}`}
                           >
-                            {mov.type === "EXPENSE" ? "Despesa" : "Entrada"}
-                          </td>
-                          <td
-                            className={`${styles.infoMovements} ${styles.onlyDesktop}`}
+                            <strong>
+                              {mov.type === "EXPENSE" ? "- " : "+ "}
+                              {real(Number(mov.amount)) ||
+                                "Valor não encontrado"}
+                            </strong>
+                          </div>
+                        </td>
+                        <td>
+                          <div
+                            className={`${styles.accountBalance} ${Number(mov.balanceAfter) < 0 && styles.isExpense}`}
                           >
-                            {mov.creator?.name ||
-                              `Usuário ${mov.creator?.name}`}
-                          </td>
-                          <td>
-                            <div
-                              className={`${styles.accountBalance} ${mov.type === "EXPENSE" ? styles.isExpense : styles.isIncome}`}
-                            >
-                              <strong>
-                                {mov.type === "EXPENSE" ? "- " : "+ "}
-                                {real(Number(mov.amount)) ||
-                                  "Valor não encontrado"}
-                              </strong>
-                            </div>
-                          </td>
-                          <td>
-                            <div
-                              className={`${styles.accountBalance} ${Number(mov.balanceAfter) < 0 && styles.isExpense}`}
-                            >
-                              <strong>
-                                {real(Number(mov.balanceAfter)) ||
-                                  "Valor não encontrado"}
-                              </strong>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                            <strong>
+                              {real(Number(mov.balanceAfter)) ||
+                                "Valor não encontrado"}
+                            </strong>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

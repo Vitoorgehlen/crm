@@ -71,6 +71,8 @@ export default function DealList({
     Record<string, number>
   >({});
 
+  const canCreateDeal = permissions?.includes("DEAL_CREATE");
+
   const statusList = useMemo(
     () =>
       selectedStatusDeal === "POTENTIAL_CLIENTS"
@@ -343,6 +345,7 @@ export default function DealList({
     planRules,
     selectedStatusDeal,
     statusList,
+    dealId,
   ]);
 
   const fetchUsers = useCallback(async () => {
@@ -424,7 +427,7 @@ export default function DealList({
           search={search}
           setSearch={setSearch}
           teamMode={teamDeals}
-          add={true}
+          add={canCreateDeal}
           setTeamMode={setTeamDeals}
           users={users}
           selectedUser={selectedUser}
@@ -459,17 +462,18 @@ export default function DealList({
           <div className={styles.noItens}>
             <h3>😭 Nenhuma negociação encontrada...</h3>
             <p>Tente ajustar os filtros ou criar uma nova negociação.</p>
-
-            <button
-              type="button"
-              className={`glass ${styles.addDeal}`}
-              onClick={() => openCreate()}
-            >
-              <div className={styles.dealInfos}>
-                <h4>+</h4>
-                <p>Adicionar negociação</p>
-              </div>
-            </button>
+            {canCreateDeal && (
+              <button
+                type="button"
+                className={`glass ${styles.addDeal}`}
+                onClick={() => openCreate()}
+              >
+                <div className={styles.dealInfos}>
+                  <h4>+</h4>
+                  <p>Adicionar negociação</p>
+                </div>
+              </button>
+            )}
           </div>
         ) : (
           <div className={styles.cardsDeals}>

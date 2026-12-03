@@ -33,6 +33,8 @@ export default function Clients() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const canCreateClient = permissions?.includes("DEAL_CREATE");
+
   const [teamClients, setTeamClients] = useQueryState("team", {
     defaultValue: false,
     parse: (v) => v === "true",
@@ -230,17 +232,18 @@ export default function Clients() {
             <div className={styles.noItens}>
               <h3>😭 Nenhum cliente encontrada...</h3>
               <p>Tente ajustar os filtros ou criar um cliente novo.</p>
-
-              <button
-                type="button"
-                className={`glass ${styles.addClient}`}
-                onClick={openCreate}
-              >
-                <div className={styles.clientInfos}>
-                  <h4>+</h4>
-                  <p>Adicionar cliente</p>
-                </div>
-              </button>
+              {canCreateClient && (
+                <button
+                  type="button"
+                  className={`glass ${styles.addClient}`}
+                  onClick={openCreate}
+                >
+                  <div className={styles.clientInfos}>
+                    <h4>+</h4>
+                    <p>Adicionar cliente</p>
+                  </div>
+                </button>
+              )}
             </div>
           ) : (
             <div className={styles.clientList}>
@@ -254,7 +257,7 @@ export default function Clients() {
                     <p>Mostrar todos</p>
                   </div>
                 </button>
-              ) : (
+              ) : canCreateClient ? (
                 <button
                   type="button"
                   className={`glass ${styles.addClient}`}
@@ -265,6 +268,8 @@ export default function Clients() {
                     <p>Adicionar cliente</p>
                   </div>
                 </button>
+              ) : (
+                <></>
               )}
               {clients.map((client, index) => {
                 return (

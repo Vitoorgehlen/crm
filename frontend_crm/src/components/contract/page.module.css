@@ -517,6 +517,16 @@
     margin: 0 auto;
   }
 
+  .editorWorkspace {
+    padding-left: 0;
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  .verticalRulerColumn {
+    display: none;
+  }
+
   .editorViewport {
     overflow-x: auto;
   }

@@ -22,38 +22,53 @@ interface FetchDealsResponse {
 }
 
 export async function fetchDeals(
-    apiBase: string,
-    token: string,
-    filters: FetchDealsFilters = {},
+  apiBase: string,
+  token: string,
+  filters: FetchDealsFilters = {},
 ): Promise<Deal[]> {
-    const { team = false, search = '', status, statusClient, selectedUser = null } = filters;
+  const {
+    team = false,
+    search = "",
+    status,
+    statusClient,
+    selectedUser = null,
+  } = filters;
 
-    let basePath = team ? '/team-deals' : '/deals';
-   
-    const params = new URLSearchParams();
-    
-    if (search.trim()) params.set('name', search.trim());
-    if (status && status.length > 0) params.set('status', status.join(','));
-    if (statusClient && statusClient.length > 0) params.set('statusClient', statusClient.join(','));
-    if (selectedUser) params.set('selectedUser', String(selectedUser));
-  
-    const url = `${apiBase.replace(/\/$/, '')}${basePath}${params.toString() ? `?${params.toString()}` : ''}`;
+  let basePath = team ? "/team-deals" : "/deals";
 
-    const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type' : 'application/json' },
-    });
+  const params = new URLSearchParams();
 
-    const data = await res.json().catch(() => null);
+  if (search.trim()) params.set("name", search.trim());
+  if (status && status.length > 0) params.set("status", status.join(","));
+  if (statusClient && statusClient.length > 0)
+    params.set("statusClient", statusClient.join(","));
+  if (selectedUser) params.set("selectedUser", String(selectedUser));
 
-    if (!res.ok) {
-        const message = data && typeof data === 'object' && 'error' in data ? data.error : 'Erro ao buscar negociações';
-        throw new Error(message);
-    }
+  const url = `${apiBase.replace(/\/$/, "")}${basePath}${params.toString() ? `?${params.toString()}` : ""}`;
 
-    return data.data as Deal[]
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  const data = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message =
+      data && typeof data === "object" && "error" in data
+        ? data.error
+        : "Erro ao buscar negociações";
+    throw new Error(message);
+  }
+
+  return data.data as Deal[];
 }
 
-export async function fetchDealsList(params: FetchDealsParams): Promise<FetchDealsResponse> {
+export async function fetchDealsList(
+  params: FetchDealsParams,
+): Promise<FetchDealsResponse> {
   const {
     token,
     apiUrl,
@@ -69,7 +84,7 @@ export async function fetchDealsList(params: FetchDealsParams): Promise<FetchDea
   } = params;
 
   const queryParams = new URLSearchParams();
-  
+
   if (search.trim()) queryParams.append("search", search.trim());
   if (status) queryParams.append("status", status);
   if (statusClient) queryParams.append("statusClient", statusClient);
@@ -77,19 +92,18 @@ export async function fetchDealsList(params: FetchDealsParams): Promise<FetchDea
   if (page) queryParams.append("page", String(page));
   if (limit) queryParams.append("limit", String(limit));
   if (teamDeals && userId) queryParams.append("userId", String(userId));
-  if (userId) queryParams.append("userId", userId);
   if (dealId) queryParams.append("dealId", dealId);
 
   let url = teamDeals
     ? `${apiUrl}/team-deals?${queryParams.toString()}`
     : `${apiUrl}/deals?${queryParams.toString()}`;
-  
+
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   });
 
   const data = await response.json();
-  
+
   if (!response.ok) {
     throw new Error(data.error || "Erro ao buscar negociações");
   }
@@ -110,7 +124,7 @@ interface FetchMultipleParams {
   userId?: string | null;
   limit: number;
   items: Array<{
-    key: string; 
+    key: string;
     status?: string;
     statusClient?: string;
     paymentMethod?: PaymentMethod;

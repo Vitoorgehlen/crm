@@ -1517,7 +1517,25 @@ export default function ClosedDeal({
         )}
 
         {showPopup && (
-          <div className={`glass ${styles.popup} ${styles.docPopUp}`}>
+          <div
+            className={`glass ${styles.popup} ${styles.docPopUp}`}
+            onMouseEnter={() => {
+              setShowPopup(true);
+              sumDocs(
+                docValues,
+                paymentMethod,
+                downPaymentValue,
+                subsidyValue,
+                cashValue,
+                fgtsValue,
+                financingValue,
+                creditLetterValue,
+              );
+            }}
+            onMouseLeave={() => {
+              setShowPopup(false);
+            }}
+          >
             <h5>Documentação aproximada</h5>
             {docsCalculated.map((doc) => {
               return (

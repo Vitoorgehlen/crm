@@ -4,6 +4,7 @@ import { User } from "@/types";
 import { HiUserGroup } from "react-icons/hi2";
 import { BsFileEarmarkPlus } from "react-icons/bs";
 import { AiOutlineUserAdd } from "react-icons/ai";
+import { useEffect } from "react";
 import UserSelect from "../Tools/Select/UserSelect";
 import styles from "./page.module.css";
 import Tooltip from "../Tools/Tooltip/Tooltip";
@@ -45,6 +46,13 @@ export default function HeaderPage({
 
   const planRules = localStorage.getItem("planRules");
   const teamPlan = planRules?.includes("TEAM_DEALS");
+  const canCreateDeal = permissions?.includes("DEAL_CREATE");
+
+  useEffect(() => {
+    if (!canCreateDeal && !teamDeals) {
+      setTeamDeals(true);
+    }
+  }, [canCreateDeal, teamDeals, setTeamDeals]);
 
   return (
     <div className={styles.headerContent}>

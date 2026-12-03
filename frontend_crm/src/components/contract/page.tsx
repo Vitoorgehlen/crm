@@ -173,6 +173,9 @@ export default function ContractEditor(props: ContractProps) {
     return props.templateId > 0 ? `templateId=${props.templateId}` : null;
   })();
 
+  const [isMobile, setIsMobile] = useState(false);
+  const [editorScale, setEditorScale] = useState(1);
+
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -977,7 +980,11 @@ export default function ContractEditor(props: ContractProps) {
 
     setPageMargins(nextMargins);
 
-    editor?.commands.updateMargins(nextMargins);
+    editor?.commands.updateMargins({
+      ...nextMargins,
+      left: isMobile ? 0 : nextMargins.left,
+      right: isMobile ? 0 : nextMargins.right,
+    });
   }
 
   const partyVariableOptions = variables
@@ -1000,6 +1007,8 @@ export default function ContractEditor(props: ContractProps) {
   const errorRef = useRef<HTMLParagraphElement>(null);
   const pageMarginsRef = useRef<PageMargins>(initialPageMargins);
   const conditionalSectionRef = useRef<HTMLDivElement>(null);
+  const editorViewportRef = useRef<HTMLDivElement>(null);
+  const editorCanvasRef = useRef<HTMLDivElement>(null);
   const partyInsertionRef = useRef<{
     from: number;
     to: number;
@@ -1080,6 +1089,65 @@ export default function ContractEditor(props: ContractProps) {
       }),
     ],
     content: "",
+    editorProps: {
+      handleDOMEvents: {
+        dblclick: (view, event) => {
+          const mouseEvent = event as MouseEvent;
+
+          const result = view.posAtCoords({
+            left: mouseEvent.clientX,
+            top: mouseEvent.clientY,
+          });
+
+          if (!result) return false;
+
+          const { doc } = view.state;
+          const $pos = doc.resolve(result.pos);
+
+          const positions = [
+            result.inside,
+            result.pos,
+            $pos.nodeBefore ? result.pos - $pos.nodeBefore.nodeSize : -1,
+          ];
+
+          let variablePos = -1;
+
+          for (const pos of positions) {
+            if (pos < 0) continue;
+
+            const node = doc.nodeAt(pos);
+
+            if (node?.type.name !== "contractVariable") continue;
+
+            const context = String(node.attrs.variableId ?? "").split(".")[0];
+
+            if (context !== "seller" && context !== "buyer") continue;
+
+            variablePos = pos;
+            break;
+          }
+
+          if (variablePos === -1) return false;
+
+          const node = doc.nodeAt(variablePos);
+
+          if (!node || !node.isInline) return false;
+
+          const from = variablePos;
+          const to = from + node.nodeSize;
+
+          const selection = TextSelection.create(doc, from, to);
+
+          event.preventDefault();
+
+          view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
+
+          view.focus();
+
+          return true;
+        },
+      },
+    },
   });
 
   const toolbarState = useEditorState({
@@ -1424,8 +1492,12 @@ export default function ContractEditor(props: ContractProps) {
   useEffect(() => {
     if (!editor) return;
 
-    editor.commands.updateMargins(pageMargins);
-  }, [editor, pageMargins]);
+    editor.commands.updateMargins({
+      ...pageMargins,
+      left: isMobile ? 0 : pageMargins.left,
+      right: isMobile ? 0 : pageMargins.right,
+    });
+  }, [editor, pageMargins, isMobile]);
 
   useEffect(() => {
     if (!editor) return;
@@ -1779,6 +1851,47 @@ export default function ContractEditor(props: ContractProps) {
     );
   }, [adminUser?.id]);
 
+  useEffect(() => {
+    const viewport = editorViewportRef.current;
+
+    if (!viewport) return;
+
+    const mediaQuery = window.matchMedia("(max-width: 768px)");
+
+    function updateScale() {
+      const mobile = mediaQuery.matches;
+
+      setIsMobile(mobile);
+
+      if (!mobile) {
+        setEditorScale(1);
+        return;
+      }
+
+      const viewportWidth = editorViewportRef.current?.clientWidth;
+
+      if (!viewportWidth) return;
+
+      const availableWidth = viewportWidth - 60;
+
+      const scale = Math.min(1, availableWidth / PAGE_WIDTH);
+
+      setEditorScale(Math.max(0.1, scale));
+    }
+
+    const observer = new ResizeObserver(updateScale);
+
+    observer.observe(viewport);
+    mediaQuery.addEventListener("change", updateScale);
+
+    updateScale();
+
+    return () => {
+      observer.disconnect();
+      mediaQuery.removeEventListener("change", updateScale);
+    };
+  }, []);
+
   if (isLoading || !token || !editor) return null;
 
   return (
@@ -2092,7 +2205,7 @@ export default function ContractEditor(props: ContractProps) {
               onSave={() => handleSaveContract(contractId)}
             />
 
-            <div className={styles.editorViewport}>
+            <div ref={editorViewportRef} className={styles.editorViewport}>
               <div ref={editorWorkspaceRef} className={styles.editorWorkspace}>
                 <div
                   className={styles.verticalRulerColumn}
@@ -2108,7 +2221,11 @@ export default function ContractEditor(props: ContractProps) {
                   />
                 </div>
 
-                <div className={styles.editorCanvas}>
+                <div
+                  ref={editorCanvasRef}
+                  className={styles.editorCanvas}
+                  style={{ zoom: editorScale }}
+                >
                   <div
                     className={styles.editorContainer}
                     onMouseDownCapture={(event) => {

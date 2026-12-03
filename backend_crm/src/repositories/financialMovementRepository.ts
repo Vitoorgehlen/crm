@@ -70,9 +70,7 @@ export async function getFinancialMovement(
       },
       expense: { select: { label: true, id: true } },
     },
-    orderBy: {
-      createdAt: "desc",
-    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
 
   const previousMovements = await prisma.financialMovement.findMany({

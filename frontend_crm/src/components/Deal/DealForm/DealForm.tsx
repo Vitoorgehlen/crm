@@ -98,6 +98,8 @@ export default function DealForm({
   >(null);
   const [error, setError] = useState("");
 
+  const canCreateClient = permissions?.includes("DEAL_CREATE");
+
   const showSubsidy = shouldShowSubsidy({
     paymentMethod,
     downPaymentValue,
@@ -755,14 +757,15 @@ export default function DealForm({
                       }
                     }}
                   />
-
-                  <button
-                    className={styles.addClient}
-                    onClick={() => setIsCreateOpen(true)}
-                    type="button"
-                  >
-                    <AiOutlineUserAdd />
-                  </button>
+                  {canCreateClient && (
+                    <button
+                      className={styles.addClient}
+                      onClick={() => setIsCreateOpen(true)}
+                      type="button"
+                    >
+                      <AiOutlineUserAdd />
+                    </button>
+                  )}
                 </div>
               )}
 

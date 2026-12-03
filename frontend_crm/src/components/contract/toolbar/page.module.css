@@ -16,14 +16,20 @@
 .toolbar {
   width: 100%;
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 5px 0 0 5px;
+}
 
+.toolbarRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 10px;
-  border-radius: 5px 0 0 5px;
 }
 
 .rulerContainer {
@@ -132,4 +138,26 @@
 .colorSelected {
   outline: 2px solid var(--primaryColor);
   outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 5px 10px;
+  }
+
+  .toolbarRow {
+    justify-content: space-around;
+    width: 100%;
+  }
+
+  .separatorMobile {
+    display: none;
+  }
+
+  .toolbarRow + .toolbarRow {
+    border-top: 1px solid var(--textBase);
+  }
 }
