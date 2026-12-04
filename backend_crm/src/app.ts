@@ -25,6 +25,8 @@ import contractValiablesRoutes from "./routes/contractVariablesRoutes";
 import contractTemplateRoutes from "./routes/contractTemplateRoutes";
 import contractGeneratedRoutes from "./routes/contractGeneratedRoutes";
 
+//novo dominio
+
 const clientUrl = process.env.CLIENT_URL;
 class App {
   public app: Application;
